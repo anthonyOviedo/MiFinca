@@ -1,0 +1,193 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if title %}{{ title }} · MiFinca{% else %}MiFinca{% endif %}</title>
+  <link rel="stylesheet" href="{% static 'fincas/styles.css' %}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="{% if user.is_authenticated %}app{% else %}auth{% endif %}">
+  <div class="background-wash" aria-hidden="true"></div>
+  {% if user.is_authenticated %}
+    <header class="topbar">
+      <div class="brand">
+        <a class="brand-mark" href="{% url 'farm_list' %}">MiFinca</a>
+        <div class="brand-tag">Administracion de fincas y cosecha</div>
+      </div>
+      {% url 'farm_list' as farm_list_url %}
+      {% url 'task_week' as task_week_url %}
+      {% url 'my_week' as my_week_url %}
+      {% url 'user_list' as user_list_url %}
+      {% url 'organization_list' as organization_list_url %}
+      {% with request.resolver_match.url_name as current_view %}
+        <nav class="main-nav">
+          <a
+            class="nav-link {% if current_view == 'farm_list' or current_view == 'farm_create' or current_view == 'farm_detail' or current_view == 'farm_edit' %}is-active{% endif %}"
+            href="{{ farm_list_url }}"
+          >Fincas</a>
+          <a
+            class="nav-link {% if current_view == 'task_week' or current_view == 'task_month' or current_view == 'task_list' or current_view == 'task_edit' or current_view == 'task_create' or current_view == 'status_manage' %}is-active{% endif %}"
+            href="{{ task_week_url }}"
+          >Pendientes</a>
+          <a
+            class="nav-link {% if current_view == 'my_week' %}is-active{% endif %}"
+            href="{{ my_week_url }}"
+          >Cosecha</a>
+          {% if is_admin %}
+            <a
+              class="nav-link {% if current_view == 'user_list' or current_view == 'user_create' or current_view == 'user_edit' %}is-active{% endif %}"
+              href="{{ user_list_url }}"
+            >Usuarios</a>
+            <a
+              class="nav-link {% if current_view == 'organization_list' or current_view == 'organization_farms' %}is-active{% endif %}"
+              href="{{ organization_list_url }}"
+            >Organizaciones</a>
+          {% endif %}
+        </nav>
+      {% endwith %}
+      <div class="theme-switch">
+        <label class="meta-label" for="theme-select">Tema</label>
+        <select id="theme-select" class="theme-select" aria-label="Tema">
+          <option value="claro">Claro</option>
+          <option value="oscuro">Oscuro</option>
+          <option value="caliente">Caliente</option>
+          <option value="oliva">Oliva</option>
+          <option value="brisa">Brisa</option>
+        </select>
+      </div>
+      <div class="user-panel" data-user-menu>
+        <button class="user-menu-toggle" type="button" data-toggle aria-haspopup="true" aria-expanded="false">
+          <span class="user-info">
+            <span class="user-name">{{ request.user.username }}</span>
+            <span class="user-role">{{ user_role|default:"sin rol" }}</span>
+          </span>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <div class="user-menu" data-menu>
+          <a class="user-menu-link" href="{% url 'user_settings' %}">Configuracion</a>
+          <a class="user-menu-link danger" href="{% url 'logout' %}">Salir</a>
+        </div>
+      </div>
+    </header>
+  {% endif %}
+  <main class="content {% if not user.is_authenticated %}content--auth{% endif %}">
+    {% block content %}{% endblock %}
+  </main>
+  {% if can_manage_tasks %}
+    <div class="modal" id="task-create-modal" aria-hidden="true">
+      <div class="modal-backdrop" data-close></div>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="task-create-heading">
+        <button class="modal-close" type="button" data-close aria-label="Cerrar">&times;</button>
+        <h2 id="task-create-heading">Nueva tarea</h2>
+        <p class="muted">Nombre, finca y dia limite en un solo formulario.</p>
+        <p id="task-create-schedule-summary" class="muted" hidden></p>
+        <form id="task-create-form" class="form-card" method="post" action="{% url 'task_create' %}">
+          {% csrf_token %}
+          <input type="hidden" name="quick_create" value="1">
+          <input type="hidden" name="scheduled_date" id="task-create-scheduled-date">
+          <input type="hidden" name="scheduled_dates" id="task-create-scheduled-dates">
+          <div class="form-grid">
+            <div class="field field--full">
+              <label for="task-create-title">Nombre</label>
+              <input id="task-create-title" type="text" name="title" maxlength="140" required>
+            </div>
+            <div class="field field--full">
+              <label for="task-create-farm">Finca</label>
+              <select id="task-create-farm" name="farm" required>
+                <option value="">Selecciona una finca</option>
+                {% for farm in task_farms %}
+                  <option value="{{ farm.id }}">{{ farm.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="field field--full">
+              <label for="task-create-due-date">Dia limite</label>
+              <input id="task-create-due-date" type="date" name="due_date" required>
+            </div>
+          </div>
+          <div id="task-create-error" class="form-errors"></div>
+          <div class="form-actions">
+            <button id="task-create-submit" class="btn primary" type="submit">Crear tarea</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  {% endif %}
+  <div class="modal" id="task-modal" aria-hidden="true">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="task-modal-title">
+      <button class="modal-close" type="button" data-close aria-label="Cerrar">&times;</button>
+      <h2 id="task-modal-title"></h2>
+      <p id="task-modal-description" class="muted"></p>
+      <div class="modal-grid">
+        <div>
+          <span class="meta-label">Estado</span>
+          <span id="task-modal-status">-</span>
+        </div>
+        <div>
+          <span class="meta-label">Finca</span>
+          <span id="task-modal-farm">-</span>
+        </div>
+        <div>
+          <span class="meta-label">Asignado</span>
+          <span id="task-modal-assigned">-</span>
+        </div>
+        <div>
+          <span class="meta-label">Creada</span>
+          <span id="task-modal-created">-</span>
+        </div>
+        <div>
+          <span class="meta-label">Limite</span>
+          <span id="task-modal-due">-</span>
+        </div>
+        <div>
+          <span class="meta-label">Realizacion</span>
+          <span id="task-modal-scheduled">-</span>
+        </div>
+      </div>
+      <div class="modal-comments">
+        <div class="section-head">
+          <h3>Comentarios</h3>
+        </div>
+        <div id="task-modal-comments" class="comment-list">
+          <div class="comment-empty">Sin comentarios.</div>
+        </div>
+        <form id="task-modal-comment-form" class="comment-form" enctype="multipart/form-data">
+          <textarea
+            id="task-modal-comment-body"
+            name="body"
+            placeholder="Escribe un comentario..."
+            rows="3"
+            required
+          ></textarea>
+          <div class="comment-file">
+            <label class="btn small ghost" for="task-modal-comment-attachment">Adjuntar archivo</label>
+            <input id="task-modal-comment-attachment" type="file" name="attachment">
+            <span id="task-modal-comment-filename" class="muted"></span>
+          </div>
+          <div class="comment-actions">
+            <span id="task-modal-comment-error" class="comment-error"></span>
+            <button class="btn small primary" type="submit">Agregar</button>
+          </div>
+        </form>
+        {% if can_move_tasks %}
+          <button id="task-modal-complete" class="btn small primary" type="button">Marcar completada</button>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <script src="{% static 'fincas/board.js' %}" defer></script>
+  <script src="{% static 'fincas/task_modal.js' %}" defer></script>
+  {% if can_manage_tasks %}
+    <script src="{% static 'fincas/task_create_modal.js' %}" defer></script>
+  {% endif %}
+  {% if user.is_authenticated %}
+    <script src="{% static 'fincas/user_menu.js' %}" defer></script>
+  {% endif %}
+  <script src="{% static 'fincas/theme_toggle.js' %}" defer></script>
+</body>
+</html>

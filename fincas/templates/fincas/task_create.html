@@ -1,0 +1,33 @@
+{% extends 'fincas/base.html' %}
+
+{% block content %}
+  <section class="page-head">
+    <div>
+      <h1>Nueva tarea</h1>
+      <p>Nombre, finca y dia limite en un solo formulario.</p>
+    </div>
+    <a class="btn ghost" href="{% url 'task_week' %}">Cancelar</a>
+  </section>
+
+  <section class="panel">
+    <form method="post" class="form-card">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      <div class="form-grid">
+        {% for field in form %}
+          <div class="field field--full">
+            {{ field.label_tag }}
+            {{ field }}
+            {{ field.errors }}
+          </div>
+        {% endfor %}
+      </div>
+      {% if scheduled_date %}
+        <input type="hidden" name="scheduled_date" value="{{ scheduled_date }}">
+      {% endif %}
+      <div class="form-actions">
+        <button class="btn primary" type="submit">Crear tarea</button>
+      </div>
+    </form>
+  </section>
+{% endblock %}

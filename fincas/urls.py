@@ -1,0 +1,50 @@
+from django.urls import path
+
+from . import views
+
+urlpatterns = [
+    path("", views.home, name="home"),
+    path("fincas/", views.farm_list, name="farm_list"),
+    path("fincas/nueva/", views.farm_create, name="farm_create"),
+    path("fincas/<int:pk>/", views.farm_detail, name="farm_detail"),
+    path("fincas/<int:pk>/editar/", views.farm_edit, name="farm_edit"),
+    path("cultivos/nuevo/", views.crop_record_create, name="crop_record_create"),
+    path("cultivos/<int:pk>/editar/", views.crop_record_edit, name="crop_record_edit"),
+    path("cultivos/<int:pk>/eliminar/", views.crop_record_delete, name="crop_record_delete"),
+    path("fincas/<int:pk>/eliminar/", views.farm_delete, name="farm_delete"),
+    path("fincas/<int:pk>/mover/", views.farm_move, name="farm_move"),
+    path("fincas/<int:pk>/clima/", views.farm_refresh, name="farm_refresh"),
+    path("organizaciones/", views.organization_list, name="organization_list"),
+    path(
+        "organizaciones/<int:pk>/fincas/",
+        views.organization_farms,
+        name="organization_farms",
+    ),
+    path(
+        "organizaciones/<int:pk>/eliminar/",
+        views.organization_delete,
+        name="organization_delete",
+    ),
+    path("usuarios/", views.user_list, name="user_list"),
+    path("usuarios/nuevo/", views.user_create, name="user_create"),
+    path("usuarios/<int:pk>/editar/", views.user_edit, name="user_edit"),
+    path("usuarios/<int:pk>/eliminar/", views.user_delete, name="user_delete"),
+    path("configuracion/", views.user_settings, name="user_settings"),
+    path("tareas/nueva/", views.task_create, name="task_create"),
+    path("tareas/<int:pk>/editar/", views.task_edit, name="task_edit"),
+    path("tareas/<int:pk>/comentarios/", views.task_comments, name="task_comments"),
+    path(
+        "tareas/<int:pk>/comentarios/nuevo/",
+        views.task_comment_create,
+        name="task_comment_create",
+    ),
+    path("tareas/semana/", views.task_week, name="task_week"),
+    path("tareas/mes/", views.task_month, name="task_month"),
+    path("tareas/lista/", views.task_list, name="task_list"),
+    path("tareas/mi/", views.my_week, name="my_week"),
+    path("tareas/estados/", views.status_manage, name="status_manage"),
+    path("tareas/<int:pk>/mover/", views.task_move, name="task_move"),
+    path("tareas/<int:pk>/agendar/", views.task_schedule, name="task_schedule"),
+    path("tareas/<int:pk>/completar/", views.task_complete, name="task_complete"),
+    path("tareas/<int:pk>/eliminar/", views.task_delete, name="task_delete"),
+]

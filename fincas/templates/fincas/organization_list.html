@@ -1,0 +1,81 @@
+{% extends 'fincas/base.html' %}
+
+{% block content %}
+  <section class="page-head">
+    <div>
+      <h1>Organizaciones</h1>
+      <p>Administra las organizaciones y su acceso a fincas.</p>
+    </div>
+  </section>
+
+  {% if requires_org %}
+    <section class="panel">
+      <p class="form-errors">Debes crear una organizacion para continuar.</p>
+    </section>
+  {% endif %}
+
+  {% if can_create %}
+    <section class="panel">
+      <h2>Nueva organizacion</h2>
+      <form method="post" class="form-card">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+        <div class="form-grid">
+          <div class="field field--full">
+            {{ form.name.label_tag }}
+            {{ form.name }}
+            {{ form.name.errors }}
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn primary" type="submit">Crear organizacion</button>
+        </div>
+      </form>
+    </section>
+  {% endif %}
+
+  <section class="panel">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Organizacion</th>
+          <th>Creador</th>
+          <th>Fincas</th>
+          {% if can_delete_orgs %}
+            <th>Acciones</th>
+          {% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for org in organizations %}
+          <tr>
+            <td>{{ org.name }}</td>
+            <td>{{ org.created_by|default:"-" }}</td>
+            <td>{{ org.farms.count }}</td>
+            {% if can_delete_orgs %}
+              <td>
+                <div class="row-actions">
+                  {% if is_super_admin %}
+                    <a class="btn small ghost" href="{% url 'organization_farms' org.id %}">
+                      Gestionar fincas
+                    </a>
+                  {% endif %}
+                  <form method="post" action="{% url 'organization_delete' org.id %}">
+                    {% csrf_token %}
+                    <button class="btn small danger" type="submit" onclick="return confirm('Eliminar organizacion?');">
+                      Eliminar
+                    </button>
+                  </form>
+                </div>
+              </td>
+            {% endif %}
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="{% if can_delete_orgs %}4{% else %}3{% endif %}" class="muted">No hay organizaciones registradas.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+{% endblock %}

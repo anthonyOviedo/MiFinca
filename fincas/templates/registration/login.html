@@ -1,0 +1,32 @@
+{% extends 'fincas/base.html' %}
+
+{% block content %}
+  <section class="auth-card">
+    <div class="auth-header">
+      <h1>MiFinca</h1>
+      <p>Ingresa para administrar fincas y tareas de cosecha.</p>
+    </div>
+    <form method="post" class="form-card">
+      {% csrf_token %}
+      <div class="form-grid">
+        <div class="field">
+          {{ form.username.label_tag }}
+          {{ form.username }}
+        </div>
+        <div class="field">
+          {{ form.password.label_tag }}
+          {{ form.password }}
+        </div>
+      </div>
+      {% if form.errors %}
+        <div class="form-errors">Usuario o clave incorrecta.</div>
+      {% endif %}
+      <div class="form-actions">
+        <button class="btn primary" type="submit">Ingresar</button>
+      </div>
+    </form>
+    <div class="auth-footer">
+      <span>Usuarios demo: admin, minor, esteban, oneida, juan</span>
+    </div>
+  </section>
+{% endblock %}

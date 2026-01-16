@@ -1,0 +1,76 @@
+{% extends 'fincas/base.html' %}
+
+{% block content %}
+  <section class="page-head">
+    <div>
+      <h1>Nueva tarea</h1>
+      <p>Completa 3 pasos para crear la tarea.</p>
+    </div>
+      <a class="btn ghost" href="{% url 'task_week' %}">Cancelar</a>
+  </section>
+
+  <section class="wizard">
+    <ol class="stepper">
+      {% for item in steps %}
+        <li class="step {% if item.number == step %}active{% elif item.done %}done{% endif %}">
+          <span class="step-number">{{ item.number }}</span>
+          <span class="step-label">{{ item.label }}</span>
+        </li>
+      {% endfor %}
+    </ol>
+
+    <div class="wizard-body">
+      <div class="panel">
+        <h2>Paso {{ step }}: {{ current_label }}</h2>
+        <form method="post" class="form-card">
+          {% csrf_token %}
+          <input type="hidden" name="step" value="{{ step }}">
+          {{ form.non_field_errors }}
+          <div class="form-grid">
+            {% for field in form %}
+              <div class="field field--full">
+                {{ field.label_tag }}
+                {{ field }}
+                {{ field.errors }}
+              </div>
+            {% endfor %}
+          </div>
+          <div class="form-actions">
+            {% if step != "1" %}
+              <a class="btn ghost" href="{% url 'task_create' %}?step={{ prev_step }}">Atras</a>
+            {% endif %}
+            {% if step == "3" %}
+              <button class="btn primary" type="submit">Crear tarea</button>
+            {% else %}
+              <button class="btn primary" type="submit">Continuar</button>
+            {% endif %}
+          </div>
+        </form>
+      </div>
+
+      <div class="panel">
+        <h2>Resumen</h2>
+        <div class="summary">
+          <div>
+            <span class="meta-label">Nombre</span>
+            <span>{{ summary.title|default:"-" }}</span>
+          </div>
+          <div>
+            <span class="meta-label">Finca</span>
+            <span>{{ summary.farm|default:"-" }}</span>
+          </div>
+          <div>
+            <span class="meta-label">Dia limite</span>
+            <span>{{ summary.due_date|date:"d/m/Y"|default:"-" }}</span>
+          </div>
+          {% if summary.scheduled_date %}
+            <div>
+              <span class="meta-label">Dia de realizacion</span>
+              <span>{{ summary.scheduled_date|date:"d/m/Y" }}</span>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </section>
+{% endblock %}

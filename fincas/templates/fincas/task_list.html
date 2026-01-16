@@ -1,0 +1,77 @@
+{% extends 'fincas/base.html' %}
+{% load static %}
+
+{% block content %}
+  <section class="page-head">
+    <div>
+      <h1>Pendientes</h1>
+      <p>Lista completa de tareas.</p>
+    </div>
+  </section>
+
+  <nav class="tab-bar">
+    <a class="tab-link {% if active_tab == 'week' %}is-active{% endif %}" href="{% url 'task_week' %}">Semanal</a>
+    <a class="tab-link {% if active_tab == 'month' %}is-active{% endif %}" href="{% url 'task_month' %}">Mensual</a>
+    <a class="tab-link {% if active_tab == 'list' %}is-active{% endif %}" href="{% url 'task_list' %}">Lista</a>
+  </nav>
+
+  <section class="panel">
+    {% if tasks %}
+      <table class="data-table task-table">
+        <thead>
+          <tr>
+            <th>Tarea</th>
+            <th>Estado</th>
+            <th>Finca</th>
+            <th>Asignado</th>
+            <th>Limite</th>
+            <th>Realizacion</th>
+            <th>Creada</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for task in tasks %}
+            <tr
+              class="task-row task-item"
+              data-task-id="{{ task.id }}"
+              data-task-title="{{ task.title }}"
+              data-task-description="{{ task.description|default:'Sin descripcion' }}"
+              data-task-status="{{ task.status|default:'-' }}"
+              data-task-farm="{{ task.farm|default:'-' }}"
+              data-task-assigned="{{ task.assigned_to|default:'-' }}"
+              data-task-created="{{ task.created_at|date:'d/m/Y' }}"
+              data-task-due="{{ task.due_date|date:'d/m/Y'|default:'-' }}"
+              data-task-scheduled="{{ task.scheduled_date|date:'d/m/Y'|default:'-' }}"
+            >
+              <td>{{ task.title }}</td>
+              <td>{{ task.status|default:"-" }}</td>
+              <td>{{ task.farm|default:"-" }}</td>
+              <td>{{ task.assigned_to|default:"-" }}</td>
+              <td>{{ task.due_date|date:"d/m/Y"|default:"-" }}</td>
+              <td>{{ task.scheduled_date|date:"d/m/Y"|default:"-" }}</td>
+              <td>{{ task.created_at|date:"d/m/Y" }}</td>
+              <td class="row-actions">
+                {% if can_manage_tasks %}
+                  <a class="link" href="{% url 'task_edit' task.id %}">Editar</a>
+                  <form method="post" action="{% url 'task_delete' task.id %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{% url 'task_list' %}">
+                    <button class="btn small danger" type="submit" onclick="return confirm('Eliminar tarea?');">
+                      Eliminar
+                    </button>
+                  </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <div class="empty">
+        <h3>No hay tareas</h3>
+        <p>Agrega tareas para verlas en la lista.</p>
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}

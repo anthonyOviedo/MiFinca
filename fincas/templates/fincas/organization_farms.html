@@ -1,0 +1,71 @@
+{% extends 'fincas/base.html' %}
+{% load static %}
+
+{% block content %}
+  <section class="page-head">
+    <div>
+      <h1>Fincas de {{ organization.name }}</h1>
+      <p>Marca las fincas que pertenecen a esta organizacion.</p>
+    </div>
+    <div class="page-actions">
+      <a class="btn ghost" href="{% url 'organization_list' %}">Volver</a>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="section-head">
+      <h2>Agregar finca</h2>
+      <div class="field-row">
+        <input id="farm-search" type="search" placeholder="Buscar finca...">
+      </div>
+    </div>
+    <div id="farm-search-list" class="select-list">
+      {% for farm in available_farms %}
+        <form
+          class="select-row"
+          method="post"
+          data-name="{{ farm.name|lower }}"
+        >
+          {% csrf_token %}
+          <input type="hidden" name="action" value="add">
+          <input type="hidden" name="farm_id" value="{{ farm.id }}">
+          <button type="submit" class="select-button">
+            <span class="select-title">{{ farm.name }}</span>
+            <span class="muted">{{ farm.organization|default:"Sin organizacion" }}</span>
+          </button>
+        </form>
+      {% empty %}
+        <div class="empty-slot">No hay fincas disponibles.</div>
+      {% endfor %}
+      <div id="farm-search-empty" class="empty-slot" style="display:none;">
+        No hay fincas con ese nombre.
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="section-head">
+      <h2>Fincas asignadas</h2>
+      <span class="pill">{{ assigned_farms|length }}</span>
+    </div>
+    <div class="assigned-list">
+      {% for farm in assigned_farms %}
+        <div class="assigned-row">
+          <div>
+            <strong>{{ farm.name }}</strong>
+            <div class="muted">{{ farm.location }}</div>
+          </div>
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="remove">
+            <input type="hidden" name="farm_id" value="{{ farm.id }}">
+            <button class="btn small danger" type="submit">Eliminar</button>
+          </form>
+        </div>
+      {% empty %}
+        <div class="empty-slot">No hay fincas asignadas.</div>
+      {% endfor %}
+    </div>
+  </section>
+  <script src="{% static 'fincas/organization_farms.js' %}" defer></script>
+{% endblock %}

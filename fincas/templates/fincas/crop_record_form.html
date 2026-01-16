@@ -1,0 +1,67 @@
+{% extends 'fincas/base.html' %}
+
+{% block content %}
+  <section class="page-head">
+    <div>
+      <h1>{{ title }}</h1>
+      <p>Registra informacion del cultivo.</p>
+    </div>
+    <a class="btn ghost" href="{% url 'farm_list' %}">Volver</a>
+  </section>
+
+  <form method="post" class="form-card" enctype="multipart/form-data">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="form-grid">
+      <div class="field">
+        {{ form.planting_date.label_tag }}
+        {{ form.planting_date }}
+        {{ form.planting_date.errors }}
+      </div>
+      <div class="field">
+        {{ form.farm.label_tag }}
+        {{ form.farm }}
+        {{ form.farm.errors }}
+      </div>
+      <div class="field field--full">
+        {{ form.location_detail.label_tag }}
+        {{ form.location_detail }}
+        {{ form.location_detail.errors }}
+      </div>
+      <div class="field">
+        {{ form.size.label_tag }}
+        {{ form.size }}
+        {{ form.size.errors }}
+      </div>
+      <div class="field">
+        {{ form.quantity.label_tag }}
+        {{ form.quantity }}
+        {{ form.quantity.errors }}
+      </div>
+      <div class="field field--full">
+        {{ form.images.label_tag }}
+        {{ form.images }}
+        {{ form.images.errors }}
+        <div class="field-help">Puedes subir varias imagenes.</div>
+      </div>
+    </div>
+    {% if record and record.images.all %}
+      <div class="field-images">
+        <span class="meta-label">Imagenes actuales</span>
+        <div class="crop-images">
+          {% for image in record.images.all %}
+            <img src="{{ image.image.url }}" alt="Cultivo {{ record.id }}">
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+    <div class="form-actions">
+      <button class="btn primary" type="submit">Guardar cultivo</button>
+      {% if record %}
+        <a class="btn ghost" href="{% url 'farm_detail' record.farm_id %}">Cancelar</a>
+      {% else %}
+        <a class="btn ghost" href="{% url 'farm_list' %}">Cancelar</a>
+      {% endif %}
+    </div>
+  </form>
+{% endblock %}

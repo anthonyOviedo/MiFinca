@@ -1,0 +1,56 @@
+{% extends 'fincas/base.html' %}
+
+{% block content %}
+  <section class="page-head">
+    <div>
+      <h1>Estados de tareas</h1>
+      <p>Define las columnas del tablero de cosecha.</p>
+    </div>
+  </section>
+
+  <section class="split">
+    <div class="panel">
+      <h2>Estados actuales</h2>
+      <div class="status-list">
+        {% for status in statuses %}
+          <div class="status-row">
+            <span class="status-dot" style="background: {{ status.color|default:'#6f8f7f' }};"></span>
+            <div>
+              <strong>{{ status.name }}</strong>
+              <span class="muted">Orden {{ status.order }}</span>
+            </div>
+          </div>
+        {% empty %}
+          <p class="muted">No hay estados registrados.</p>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Crear nuevo estado</h2>
+      <form method="post" class="form-card">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+        <div class="form-grid">
+          <div class="field">
+            {{ form.name.label_tag }}
+            {{ form.name }}
+            {{ form.name.errors }}
+          </div>
+          <div class="field">
+            {{ form.order.label_tag }}
+            {{ form.order }}
+            {{ form.order.errors }}
+          </div>
+          <div class="field">
+            {{ form.color.label_tag }}
+            {{ form.color }}
+            {{ form.color.errors }}
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn primary" type="submit">Guardar estado</button>
+        </div>
+      </form>
+    </div>
+  </section>
+{% endblock %}

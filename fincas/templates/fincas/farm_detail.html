@@ -1,0 +1,306 @@
+{% extends 'fincas/base.html' %}
+{% load static %}
+
+{% block extra_head %}
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  >
+{% endblock %}
+
+{% block content %}
+  <section class="page-head">
+    <div>
+      <h1>{{ farm.name }}</h1>
+      <p>Detalle de la finca y pendientes asociados.</p>
+    </div>
+    <div class="page-actions">
+      {% if can_manage_farms %}
+        <a class="btn primary" href="{% url 'farm_edit' farm.id %}">Editar todo</a>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="panel">
+      <h2>Informacion general</h2>
+      <p class="muted">{{ farm.location }}</p>
+      <div class="meta-grid">
+        <div>
+          <span class="meta-label">Tamano (m2)</span>
+          <span>{{ farm.size_display_m2 }}</span>
+        </div>
+        <div>
+          <span class="meta-label">Altura</span>
+          <span>{{ farm.elevation|default:"-" }}</span>
+        </div>
+        <div>
+          <span class="meta-label">Cant matas</span>
+          <span>{{ farm.plant_count }}</span>
+        </div>
+        <div>
+          <span class="meta-label">Lat / Lon</span>
+          <span>{{ farm.latitude|default:"-" }}, {{ farm.longitude|default:"-" }}</span>
+        </div>
+      </div>
+      <div class="satellite-card">
+        <div class="satellite-head">
+          <span class="meta-label">Vista satelital</span>
+          {% if farm.latitude and farm.longitude %}
+            <div class="satellite-actions">
+              <a
+                class="btn small ghost"
+                href="https://www.google.com/maps/search/?api=1&query={{ farm.latitude }},{{ farm.longitude }}"
+                target="_blank"
+                rel="noopener noreferrer"
+              >Google Maps</a>
+              <a
+                class="btn small ghost"
+                href="https://waze.com/ul?ll={{ farm.latitude }},{{ farm.longitude }}&navigate=yes"
+                target="_blank"
+                rel="noopener noreferrer"
+              >Waze</a>
+            </div>
+          {% endif %}
+        </div>
+        {% if farm.latitude and farm.longitude %}
+          {{ farm.area_polygon|json_script:"farm-area-polygon" }}
+          <div class="map-preview">
+            <div
+              id="farm-map-preview"
+              class="map-preview-canvas"
+              data-lat="{{ farm.latitude }}"
+              data-lon="{{ farm.longitude }}"
+            ></div>
+            <a
+              class="map-preview-link"
+              href="https://www.google.com/maps/search/?api=1&query={{ farm.latitude }},{{ farm.longitude }}"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Ver en Google Maps
+            </a>
+          </div>
+        {% else %}
+          <div class="map-preview-empty">Ubicacion no definida.</div>
+        {% endif %}
+      </div>
+      <div class="meta-block">
+        <span class="meta-label">Clima</span>
+        {% if farm.climate_temp_c != None or farm.climate_humidity != None or farm.climate_precip_mm != None or farm.climate_wind_kph != None %}
+          <div class="climate-row">
+            {% if farm.climate_temp_c != None %}
+              <span class="climate-chip">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M14 14.76V5a2 2 0 0 0-4 0v9.76a3 3 0 1 0 4 0Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  <line x1="12" y1="9" x2="12" y2="14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+                <span>{{ farm.climate_temp_c }}C</span>
+              </span>
+            {% endif %}
+            {% if farm.climate_humidity != None %}
+              <span class="climate-chip">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 2s6 7 6 11a6 6 0 1 1-12 0c0-4 6-11 6-11Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>{{ farm.climate_humidity }}%</span>
+              </span>
+            {% endif %}
+            {% if farm.climate_precip_mm != None %}
+              <span class="climate-chip">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M7 18a4 4 0 1 1 1-7.87A5 5 0 0 1 18 12h1a3 3 0 1 1 0 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  <line x1="9" y1="20" x2="9" y2="22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                  <line x1="13" y1="20" x2="13" y2="22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                  <line x1="17" y1="20" x2="17" y2="22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+                <span>{{ farm.climate_precip_mm }}mm</span>
+              </span>
+            {% endif %}
+            {% if farm.climate_wind_kph != None %}
+              <span class="climate-chip">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M3 8h10a3 3 0 1 0-3-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M3 14h14a3 3 0 1 1-3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>{{ farm.climate_wind_kph }}kmh</span>
+              </span>
+            {% endif %}
+          </div>
+        {% else %}
+          <span class="muted">Sin datos</span>
+        {% endif %}
+        {% if farm.climate_updated_at %}
+          <p class="muted">Actualizado: {{ farm.climate_updated_at|date:"d/m/Y H:i" }}</p>
+        {% endif %}
+      </div>
+      {% if farm.description %}
+        <p class="description">{{ farm.description }}</p>
+      {% endif %}
+  </section>
+
+  <section class="panel crop-panel">
+    <div class="section-head">
+      <h2>Cultivos</h2>
+      <div class="section-actions">
+        <span class="pill">{{ crop_records|length }}</span>
+        {% if can_manage_farms %}
+          <a
+            class="btn small primary"
+            href="{% url 'crop_record_create' %}?farm_id={{ farm.id }}"
+          >Nuevo cultivo</a>
+        {% endif %}
+      </div>
+    </div>
+    {% if crop_records %}
+      <div class="mini-grid">
+        {% for record in crop_records %}
+          <div class="mini-card crop-card">
+            <div class="crop-head">
+              <h3>Plantacion {{ record.planting_date|date:"d/m/Y" }}</h3>
+              {% if can_manage_farms %}
+                <div class="row-actions">
+                  <a class="link" href="{% url 'crop_record_edit' record.id %}">Editar</a>
+                  <form method="post" action="{% url 'crop_record_delete' record.id %}">
+                    {% csrf_token %}
+                    <button class="btn small danger" type="submit" onclick="return confirm('Eliminar cultivo?');">
+                      Eliminar
+                    </button>
+                  </form>
+                </div>
+              {% endif %}
+            </div>
+            <div class="crop-meta">
+              <span>Tamano: {{ record.size_display_m2 }}</span>
+              <span>Cantidad: {{ record.quantity }}</span>
+              <span>Ubicacion: {{ record.location_detail }}</span>
+            </div>
+            {% if record.images.all %}
+              {% with record.images.all|length as image_count %}
+                <div class="crop-images">
+                  {% for image in record.images.all|slice:":3" %}
+                    <img src="{{ image.image.url }}" alt="Cultivo {{ record.id }}">
+                  {% endfor %}
+                  {% if image_count > 3 %}
+                    <span class="pill">+{{ image_count|add:"-3" }}</span>
+                  {% endif %}
+                </div>
+              {% endwith %}
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="muted">No hay cultivos registrados en esta finca.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel pending-panel">
+    <div class="section-head">
+      <h2>Tareas pendientes</h2>
+      <div class="section-actions">
+        <span class="pill">{{ pending_tasks|length }}</span>
+        {% if can_manage_tasks %}
+          <a
+            class="btn small primary task-create-trigger"
+            href="{% url 'task_create' %}?farm_id={{ farm.id }}"
+            data-farm-id="{{ farm.id }}"
+          >Nueva tarea</a>
+        {% endif %}
+      </div>
+    </div>
+    {% if pending_tasks %}
+      <div class="mini-grid">
+        {% for task in pending_tasks %}
+          <div
+            class="mini-card task-item"
+            data-task-id="{{ task.id }}"
+            data-task-title="{{ task.title }}"
+            data-task-description="{{ task.description|default:'Sin descripcion' }}"
+            data-task-status="{{ task.status|default:'-' }}"
+            data-task-farm="{{ task.farm|default:'-' }}"
+            data-task-assigned="{{ task.assigned_to|default:'-' }}"
+            data-task-created="{{ task.created_at|date:'d/m/Y' }}"
+            data-task-due="{{ task.due_date|date:'d/m/Y'|default:'-' }}"
+            data-task-scheduled="{{ task.scheduled_date|date:'d/m/Y'|default:'-' }}"
+          >
+            {% if can_manage_tasks %}
+              <form class="task-delete" method="post" action="{% url 'task_delete' task.id %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{% url 'farm_detail' farm.id %}">
+                <button type="submit" aria-label="Eliminar tarea" onclick="return confirm('Eliminar tarea?');">
+                  &times;
+                </button>
+              </form>
+            {% endif %}
+            <h3>{{ task.title }}</h3>
+            <div class="task-meta compact">
+              <span>Estado: {{ task.status|default:"-" }}</span>
+              <span>Limite: {{ task.due_date|date:"d/m/Y"|default:"-" }}</span>
+              <span>Asignado: {{ task.assigned_to|default:"-" }}</span>
+            </div>
+            {% if can_manage_tasks %}
+              <a class="link" href="{% url 'task_edit' task.id %}">Editar tarea</a>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="muted">No hay tareas pendientes en esta finca.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel history-panel">
+    <div class="section-head">
+      <h2>Historial de tareas</h2>
+      <span class="pill">{{ all_tasks|length }}</span>
+    </div>
+    {% if all_tasks %}
+      <div class="mini-grid">
+        {% for task in all_tasks %}
+          <div
+            class="mini-card task-item"
+            data-task-id="{{ task.id }}"
+            data-task-title="{{ task.title }}"
+            data-task-description="{{ task.description|default:'Sin descripcion' }}"
+            data-task-status="{{ task.status|default:'-' }}"
+            data-task-farm="{{ task.farm|default:'-' }}"
+            data-task-assigned="{{ task.assigned_to|default:'-' }}"
+            data-task-created="{{ task.created_at|date:'d/m/Y' }}"
+            data-task-due="{{ task.due_date|date:'d/m/Y'|default:'-' }}"
+            data-task-scheduled="{{ task.scheduled_date|date:'d/m/Y'|default:'-' }}"
+          >
+            {% if can_manage_tasks %}
+              <form class="task-delete" method="post" action="{% url 'task_delete' task.id %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{% url 'farm_detail' farm.id %}">
+                <button type="submit" aria-label="Eliminar tarea" onclick="return confirm('Eliminar tarea?');">
+                  &times;
+                </button>
+              </form>
+            {% endif %}
+            <h3>{{ task.title }}</h3>
+            <div class="task-meta compact">
+              <span>Estado: {{ task.status|default:"-" }}</span>
+              <span>Creada: {{ task.created_at|date:"d/m/Y" }}</span>
+              <span>Realizacion: {{ task.scheduled_date|date:"d/m/Y"|default:"-" }}</span>
+            </div>
+            {% if can_manage_tasks %}
+              <a class="link" href="{% url 'task_edit' task.id %}">Editar tarea</a>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="muted">No hay historial de tareas para esta finca.</p>
+    {% endif %}
+  </section>
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+    defer
+  ></script>
+  <script src="{% static 'fincas/farm_detail_map.js' %}" defer></script>
+{% endblock %}

@@ -1,0 +1,61 @@
+{% extends 'fincas/base.html' %}
+{% load static %}
+
+{% block content %}
+  <section class="page-head">
+    <div>
+      <h1>{{ title }}</h1>
+      <p>Actualiza tu correo, WhatsApp y foto de perfil.</p>
+    </div>
+    <a class="btn ghost" href="{% url 'farm_list' %}">Volver</a>
+  </section>
+
+  <form method="post" class="form-card" enctype="multipart/form-data">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="form-grid">
+      <div class="field">
+        {{ form.email.label_tag }}
+        {{ form.email }}
+        {{ form.email.errors }}
+      </div>
+      <div class="field">
+        {{ form.whatsapp.label_tag }}
+        {{ form.whatsapp }}
+        {{ form.whatsapp.errors }}
+      </div>
+      <div class="field field--full">
+        <label>Foto de perfil</label>
+        <div
+          class="avatar-uploader"
+          data-avatar-preview
+          role="button"
+          tabindex="0"
+          aria-label="Seleccionar foto de perfil"
+          data-initial-src="{% if profile and profile.avatar %}{{ profile.avatar.url }}{% endif %}"
+        >
+          {% if profile and profile.avatar %}
+            <img src="{{ profile.avatar.url }}" alt="Avatar actual">
+          {% else %}
+            <span class="avatar-placeholder">Sin foto</span>
+          {% endif %}
+        </div>
+        <div class="avatar-actions">
+          <label class="btn small ghost" for="{{ form.avatar.id_for_label }}">Subir imagen</label>
+          <span class="muted" data-avatar-filename>Ningun archivo seleccionado</span>
+        </div>
+        <div class="field-inline">
+          {{ form.avatar }}
+          {{ form.avatar_clear }}
+          {{ form.avatar_clear.label_tag }}
+        </div>
+        {{ form.avatar.errors }}
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn primary" type="submit">Guardar</button>
+      <a class="btn ghost" href="{% url 'farm_list' %}">Cancelar</a>
+    </div>
+  </form>
+  <script src="{% static 'fincas/avatar_upload.js' %}" defer></script>
+{% endblock %}

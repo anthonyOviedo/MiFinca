@@ -1,0 +1,67 @@
+{% extends 'fincas/base.html' %}
+{% load static %}
+
+{% block content %}
+  <section class="page-head">
+    <div>
+      <h1>{{ title }}</h1>
+      <p>Completa los datos del usuario.</p>
+    </div>
+    <a class="btn ghost" href="{% url 'user_list' %}">Volver</a>
+  </section>
+
+  <form method="post" class="form-card" enctype="multipart/form-data">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="form-grid">
+      {% for field in form %}
+        {% if field.name == "avatar" %}
+          <div class="field field--full">
+            <label>Foto de perfil</label>
+            <div
+              class="avatar-uploader"
+              data-avatar-preview
+              role="button"
+              tabindex="0"
+              aria-label="Seleccionar foto de perfil"
+              data-initial-src="{% if target_profile and target_profile.avatar %}{{ target_profile.avatar.url }}{% endif %}"
+            >
+              {% if target_profile and target_profile.avatar %}
+                <img src="{{ target_profile.avatar.url }}" alt="Avatar actual">
+              {% else %}
+                <span class="avatar-placeholder">Sin foto</span>
+              {% endif %}
+            </div>
+            <div class="avatar-actions">
+              <label class="btn small ghost" for="{{ field.id_for_label }}">Subir imagen</label>
+              <span class="muted" data-avatar-filename>Ningun archivo seleccionado</span>
+            </div>
+            <div class="field-inline">
+              {{ field }}
+              {% if form.avatar_clear %}
+                {{ form.avatar_clear }}
+                {{ form.avatar_clear.label_tag }}
+              {% endif %}
+            </div>
+            {{ field.errors }}
+            {% if form.avatar_clear %}
+              {{ form.avatar_clear.errors }}
+            {% endif %}
+          </div>
+        {% elif field.name == "avatar_clear" %}
+        {% else %}
+          <div class="field">
+            {{ field.label_tag }}
+            {{ field }}
+            {{ field.errors }}
+          </div>
+        {% endif %}
+      {% endfor %}
+    </div>
+    <div class="form-actions">
+      <button class="btn primary" type="submit">Guardar</button>
+      <a class="btn ghost" href="{% url 'user_list' %}">Cancelar</a>
+    </div>
+  </form>
+  <script src="{% static 'fincas/avatar_upload.js' %}" defer></script>
+{% endblock %}
