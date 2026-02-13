@@ -4,7 +4,6 @@ on:
       - main
 
 env:
-  IMAGE_NAME: ghcr.io/${{ github.repository }}
   TAG: latest
 
 jobs:
@@ -30,13 +29,17 @@ jobs:
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
-          password: ${{ secrets.GH_TOKEN }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # GHCR requires lowercase image names
+      - name: Set image name
+        run: echo "IMAGE_NAME=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
   
       # Build the image 
       - name: Build Docker image
         run: |
           docker build \
-            --file ./Dockerfile \
+            --file ./dockerfile \
             --tag $IMAGE_NAME:$TAG \
             .
   
