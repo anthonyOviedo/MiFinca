@@ -1,0 +1,1918 @@
+{% extends 'fincas/base.html' %}
+{% load static l10n %}
+
+{% block extra_head %}
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  >
+{% endblock %}
+
+{% block content %}
+  <section class="panel farm-header-panel plant-hero-panel">
+    <div class="section-head plant-hero-head">
+      <div class="plant-hero-title">
+        <span class="plant-hero-kicker">{{ record.get_category_display }}</span>
+        <h2>{{ record.display_name }}</h2>
+        <p class="muted plant-hero-subtitle">
+          <a href="{% url 'farm_detail' record.farm.id %}">{{ record.farm.name }}</a>
+          · Sembrado {{ record.planting_date|date:"d/m/Y" }}
+        </p>
+      </div>
+      {% if can_manage_farms %}
+        <div class="plant-edit-bar">
+          <button type="button" class="btn small primary" data-plant-edit-toggle>Editar</button>
+          <div class="plant-edit-actions" data-plant-edit-actions hidden>
+            <button type="button" class="btn small primary" data-plant-edit-save>Guardar</button>
+            <button type="button" class="btn small ghost" data-plant-edit-exit>Salir</button>
+          </div>
+        </div>
+      {% endif %}
+    </div>
+    <div class="care-bars" data-care-bars data-record-id="{{ record.id }}" data-api-url="{% url 'plant_care_api' record.id %}" data-recommend-url="{% url 'plant_recommend_fertilization_api' record.id %}" data-visibility-url="{% url 'plant_care_visibility_api' record.id %}" {% if can_manage_farms %}data-can-manage="1"{% endif %}>
+      <div role="button" tabindex="0" class="care-bar" data-care-metric="water" data-bar-kind="water" data-bar-visible="{{ record.water_visible|yesno:'1,0' }}" {% if not record.water_visible %}hidden{% endif %} aria-label="Agua">
+        <img class="care-bar__icon" src="{% static 'fincas/images/water-drop.png' %}" alt="" aria-hidden="true">
+        <span class="care-bar__body">
+          <span class="care-bar__label">Agua</span>
+          <span class="care-bar__track"><span class="care-bar__fill" style="width:0%"></span></span>
+        </span>
+        <span class="care-bar__pct">--</span>
+        {% if can_manage_farms %}
+          <span class="care-bar__actions" hidden>
+            <button type="button" class="care-bar__action care-bar__action--danger care-bar__action--remove" data-builtin-toggle="water" aria-label="Quitar del panel" title="Quitar del panel">×</button>
+          </span>
+        {% endif %}
+      </div>
+      <div role="button" tabindex="0" class="care-bar" data-care-metric="fertilizer" data-bar-kind="fertilizer" data-bar-visible="{{ record.fertilizer_visible|yesno:'1,0' }}" {% if not record.fertilizer_visible %}hidden{% endif %} aria-label="Abono">
+        <img class="care-bar__icon" src="{% static 'fincas/images/fertilize.png' %}" alt="" aria-hidden="true">
+        <span class="care-bar__body">
+          <span class="care-bar__label">Abono</span>
+          <span class="care-bar__track"><span class="care-bar__fill" style="width:0%"></span></span>
+        </span>
+        <span class="care-bar__pct">--</span>
+        {% if can_manage_farms %}
+          <span class="care-bar__actions" hidden>
+            <button type="button" class="care-bar__action care-bar__action--danger care-bar__action--remove" data-builtin-toggle="fertilizer" aria-label="Quitar del panel" title="Quitar del panel">×</button>
+          </span>
+        {% endif %}
+      </div>
+      <div role="button" tabindex="0" class="care-bar care-bar--dual" data-care-metric="pruning" data-bar-kind="pruning" data-bar-visible="{{ record.pruning_visible|yesno:'1,0' }}" {% if not record.pruning_visible %}hidden{% endif %} aria-label="Poda">
+        <img class="care-bar__icon" src="{% static 'fincas/images/scissors.png' %}" alt="" aria-hidden="true">
+        <span class="care-bar__body">
+          <span class="care-bar__row">
+            <span class="care-bar__label">Poda</span>
+            <span class="care-bar__track"><span class="care-bar__fill" style="width:0%"></span></span>
+            <span class="care-bar__pct">--</span>
+          </span>
+          <span class="care-bar__row">
+            <span class="care-bar__label">Luna</span>
+            <span class="care-bar__track"><span class="care-bar__fill care-bar__moon-fill" style="width:0%"></span></span>
+            <span class="care-bar__pct care-bar__pct--moon">--</span>
+          </span>
+        </span>
+        {% if can_manage_farms %}
+          <span class="care-bar__actions" hidden>
+            <button type="button" class="care-bar__action care-bar__action--danger care-bar__action--remove" data-builtin-toggle="pruning" aria-label="Quitar del panel" title="Quitar del panel">×</button>
+          </span>
+        {% endif %}
+      </div>
+      {% for cm in custom_metrics %}
+        <div class="care-bar care-bar--custom" data-custom-metric-id="{{ cm.id }}"
+             data-bar-kind="custom"
+             data-slug="{{ cm.slug }}"
+             data-bar-visible="{{ cm.is_visible|yesno:'1,0' }}"
+             {% if not cm.is_visible %}hidden{% endif %}
+             data-event-url="{% url 'plant_care_metric_event' record.id cm.id %}"
+             data-delete-url="{% url 'plant_care_metric_delete' record.id cm.id %}"
+             data-toggle-url="{% url 'plant_care_metric_toggle' record.id cm.id %}"
+             data-update-url="{% url 'plant_care_metric_update' record.id cm.id %}"
+             data-last-event-date="{{ cm.last_event_date|default_if_none:'' }}"
+             data-frequency-days="{{ cm.frequency_days }}">
+          <img class="care-bar__icon" src="{{ cm.icon_url }}" alt="" aria-hidden="true">
+          <span class="care-bar__body">
+            <span class="care-bar__label">{{ cm.name }}</span>
+            <span class="care-bar__track"><span class="care-bar__fill" style="width:{{ cm.age_pct }}%"></span></span>
+          </span>
+          <span class="care-bar__pct" data-custom-pct>
+            {% if cm.last_event_date %}
+              {% if cm.days_remaining > 0 %}{{ cm.days_remaining }} días
+              {% elif cm.days_remaining == 0 %}hoy
+              {% else %}+{{ cm.days_remaining|stringformat:'d'|cut:'-' }}d{% endif %}
+            {% else %}—{% endif %}
+          </span>
+          {% if can_manage_farms %}
+            <span class="care-bar__actions" hidden>
+              <button type="button" class="care-bar__action" data-custom-config aria-label="Configurar frecuencia" title="Configurar cada cuántos días">⚙</button>
+              <button type="button" class="care-bar__action care-bar__action--danger care-bar__action--remove" data-custom-delete aria-label="Quitar del panel" title="Quitar del panel">×</button>
+            </span>
+            <span class="care-bar__config" data-custom-config-panel hidden>
+              <input type="number" min="1" max="365" data-custom-freq-input aria-label="Frecuencia en días">
+              <span class="care-bar__config-unit">días</span>
+              <button type="button" class="care-bar__action" data-custom-config-save aria-label="Guardar frecuencia" title="Guardar">✓</button>
+              <button type="button" class="care-bar__action care-bar__action--danger" data-custom-config-cancel aria-label="Cancelar" title="Cancelar">×</button>
+            </span>
+          {% endif %}
+        </div>
+      {% endfor %}
+      {% if can_manage_farms %}
+        <button type="button" class="care-bar care-bar--add" data-care-add-card hidden aria-label="Agregar métrica">
+          <span class="care-bar__add-glyph">+</span>
+          <span class="care-bar__add-label">Agregar métrica</span>
+        </button>
+      {% endif %}
+    </div>
+
+    {% if can_manage_farms %}
+      {{ care_catalog_entries|json_script:"care-catalog-data" }}
+      <div class="care-metric-picker" data-care-metric-picker hidden
+           data-create-url="{% url 'plant_care_metric_create' record.id %}">
+        <div class="care-metric-picker__head">
+          <span class="meta-label">Elige una métrica para agregar</span>
+          <button type="button" class="btn small ghost" data-care-picker-close>Cerrar</button>
+        </div>
+        <div class="care-metric-picker__grid" data-care-picker-grid></div>
+      </div>
+    {% endif %}
+
+    <div class="tab-bar farm-tab-bar plant-tabs">
+      <button class="tab-link is-active" type="button" data-plant-tab="detalles">Detalles</button>
+      <button class="tab-link" type="button" data-plant-tab="bitacora">
+        Bitácora <span class="pill">{{ recommendation_entries|length }}</span>
+      </button>
+    </div>
+  </section>
+
+  {# --- Tab: Detalles --- #}
+  <section class="panel plant-detail-panel" data-plant-panel="detalles">
+    {% if can_manage_farms or record.farm.latitude and record.farm.longitude %}
+      <div class="plant-detail-toolbar" data-plant-detail-toolbar{% if can_manage_farms %} hidden{% endif %}>
+      {% if record.farm.latitude and record.farm.longitude %}
+        <div class="plant-detail-map-tools">
+          <div class="satellite-actions plant-detail-map-actions" data-plant-map-actions{% if can_manage_farms %} data-plant-map-requires-edit hidden{% endif %}>
+            {% if record.latitude and record.longitude %}
+              <a class="btn small ghost" data-plant-map-gmaps
+                 href="https://www.google.com/maps/search/?api=1&query={{ record.latitude|unlocalize }},{{ record.longitude|unlocalize }}"
+                 target="_blank" rel="noopener noreferrer">Google Maps</a>
+              <a class="btn small ghost" data-plant-map-waze
+                 href="https://waze.com/ul?ll={{ record.latitude|unlocalize }},{{ record.longitude|unlocalize }}&navigate=yes"
+                 target="_blank" rel="noopener noreferrer">Waze</a>
+            {% endif %}
+            {% if can_manage_farms %}
+              <button type="button" class="btn small primary" data-plant-loc-edit
+                      data-label-add="Agregar ubicacion"
+                      data-label-change="Cambiar ubicacion">
+                {% if record.latitude and record.longitude %}Cambiar ubicacion{% else %}Agregar ubicacion{% endif %}
+              </button>
+              {% if record.latitude and record.longitude %}
+                <button type="button" class="btn small ghost" data-plant-icon-edit>Cambiar icono</button>
+                <button type="button" class="btn small ghost danger" data-plant-loc-delete>Borrar ubicacion</button>
+              {% else %}
+                <button type="button" class="btn small ghost" data-plant-icon-edit hidden>Cambiar icono</button>
+                <button type="button" class="btn small ghost danger" data-plant-loc-delete hidden>Borrar ubicacion</button>
+              {% endif %}
+              <button type="button" class="btn small ghost" data-plant-loc-cancel hidden>Cancelar</button>
+              {% if is_cultivo %}
+                <button type="button" class="btn small ghost" data-plant-matas-edit>Editar matas</button>
+              {% endif %}
+              <label class="plant-area-color-control" title="Color del área del cultivo">
+                <span class="muted" style="font-size:.72rem">Color área</span>
+                <input type="color" data-plant-area-color
+                       value="{{ record.area_color|default:'#4caf50' }}"
+                       data-color-url="{% url 'crop_color_api' record.id %}">
+              </label>
+            {% endif %}
+          </div>
+        </div>
+      {% endif %}
+      </div>
+    {% endif %}
+    <div class="plant-details-split">
+      <div class="plant-details-info" data-plant-edit-fields
+           {% if can_manage_farms %}data-plant-edit-actions data-update-url="{% url 'plant_update_inline_api' record.id %}"{% endif %}>
+        <div class="plant-info-head">
+          <span class="meta-label">Datos de cultivo</span>
+        </div>
+        <div class="meta-grid">
+          <div data-edit-field="crop_name" data-edit-type="text" data-edit-value="{{ record.crop_name }}">
+            <span class="meta-label">Cultivo</span>
+            <span data-edit-display>{{ record.crop_name|default:"-" }}</span>
+          </div>
+          <div data-edit-field="species_name" data-edit-type="text" data-edit-value="{{ record.species_name }}">
+            <span class="meta-label">Especie</span>
+            <span data-edit-display>{{ record.species_name|default:"-" }}</span>
+          </div>
+          <div data-edit-field="variety_name" data-edit-type="text" data-edit-value="{{ record.variety_name }}">
+            <span class="meta-label">Variedad</span>
+            <span data-edit-display>{{ record.variety_name|default:"-" }}</span>
+          </div>
+          <div data-edit-field="category" data-edit-type="choice" data-edit-choices="category" data-edit-value="{{ record.category }}">
+            <span class="meta-label">Tipo</span>
+            <span data-edit-display>{{ record.get_category_display }}</span>
+          </div>
+          <div data-edit-field="phenological_stage" data-edit-type="choice" data-edit-choices="phenological_stage" data-edit-blank="1" data-edit-value="{{ record.phenological_stage }}">
+            <span class="meta-label">Etapa fenológica</span>
+            <span data-edit-display>{{ record.get_phenological_stage_display|default:"-" }}</span>
+          </div>
+          <div data-edit-field="health_status" data-edit-type="choice" data-edit-choices="health_status" data-edit-blank="1" data-edit-value="{{ record.health_status }}">
+            <span class="meta-label">Sanidad</span>
+            <span data-edit-display>{{ record.get_health_status_display|default:"-" }}</span>
+          </div>
+          <div data-edit-field="shade_level" data-edit-type="choice" data-edit-choices="shade_level" data-edit-blank="1" data-edit-value="{{ record.shade_level }}">
+            <span class="meta-label">Sombra</span>
+            <span data-edit-display>{{ record.get_shade_level_display|default:"-" }}</span>
+          </div>
+          <div data-edit-field="size" data-edit-type="decimal" data-edit-value="{{ record.size|default_if_none:'' }}">
+            <span class="meta-label">Tamano (m2)</span>
+            <span data-edit-display>{{ record.size_display_m2 }}</span>
+          </div>
+          <div data-edit-field="quantity" data-edit-type="int" data-edit-value="{{ record.quantity }}">
+            <span class="meta-label">Cantidad</span>
+            <span data-edit-display>{{ record.quantity }}</span>
+          </div>
+          <div data-edit-field="planting_date" data-edit-type="date" data-edit-value="{{ record.planting_date|date:'Y-m-d' }}">
+            <span class="meta-label">Fecha siembra</span>
+            <span data-edit-display>{{ record.planting_date|date:"d/m/Y" }}</span>
+          </div>
+          <div data-edit-field="last_pruning_date" data-edit-type="date" data-edit-blank="1" data-edit-value="{{ record.last_pruning_date|date:'Y-m-d' }}">
+            <span class="meta-label">Ultima poda</span>
+            <span data-edit-display>{{ record.last_pruning_date|date:"d/m/Y"|default:"-" }}</span>
+          </div>
+          <div data-edit-field="last_fertilization_date" data-edit-type="date" data-edit-blank="1" data-edit-value="{{ record.last_fertilization_date|date:'Y-m-d' }}">
+            <span class="meta-label">Ultima fertilizacion</span>
+            <span data-edit-display>{{ record.last_fertilization_date|date:"d/m/Y"|default:"-" }}</span>
+          </div>
+          <div data-edit-field="location_detail" data-edit-type="text" data-edit-value="{{ record.location_detail }}">
+            <span class="meta-label">Ubicacion</span>
+            <span data-edit-display>{{ record.location_detail|default:"-" }}</span>
+          </div>
+          <div>
+            <span class="meta-label">Lat / Lon</span>
+            <span>{{ record.latitude|default:"-" }}, {{ record.longitude|default:"-" }}</span>
+          </div>
+          <div>
+            <span class="meta-label">Registrado por</span>
+            <span>{{ record.created_by|default:"-" }}</span>
+          </div>
+          <div>
+            <span class="meta-label">Creado</span>
+            <span>{{ record.created_at|date:"d/m/Y H:i" }}</span>
+          </div>
+        </div>
+
+        <div class="meta-block" data-edit-field="soil_notes" data-edit-type="textarea" data-edit-blank="1" data-edit-value="{{ record.soil_notes }}" {% if not record.soil_notes %}data-edit-show-when-editing hidden{% endif %}>
+          <span class="meta-label">Notas de suelo</span>
+          <p data-edit-display>{{ record.soil_notes|default:"-" }}</p>
+        </div>
+
+        <div class="plant-edit-state muted" data-plant-edit-state hidden></div>
+      </div>
+
+      {{ plant_edit_choices|json_script:"plant-edit-choices" }}
+
+      <div class="plant-details-map"
+           {% if can_manage_farms %}data-plant-loc-update-url="{% url 'plant_update_inline_api' record.id %}"{% endif %}
+           {% if is_cultivo %}data-plant-points-url="{% url 'crop_points_api' record.id %}"
+           data-plant-area-current="{{ record.area_color|default:'#4caf50' }}"{% endif %}
+           data-plant-loc-lat="{{ record.latitude|default_if_none:''|unlocalize }}"
+           data-plant-loc-lon="{{ record.longitude|default_if_none:''|unlocalize }}"
+           data-plant-marker-icon="{{ record.marker_icon|default:'' }}"
+           data-plant-marker-image="{% with s=record.scans.first i=record.images.first %}{% if s %}{{ s.image.url }}{% elif i %}{{ i.image.url }}{% endif %}{% endwith %}"
+           data-farm-lat="{{ record.farm.latitude|default_if_none:''|unlocalize }}"
+           data-farm-lon="{{ record.farm.longitude|default_if_none:''|unlocalize }}">
+        {% if record.farm.latitude and record.farm.longitude %}
+          {{ record.farm.area_polygon|json_script:"plant-farm-polygon" }}
+          {% if is_cultivo %}{{ plant_points|json_script:"plant-matas-data" }}
+          {{ record.area_geojson|json_script:"plant-area-geojson" }}{% endif %}
+          {% if aerial_map_data %}
+            {{ aerial_map_data|json_script:"plant-farm-aerial" }}
+          {% endif %}
+          <div class="plant-map-frame" data-plant-media data-plant-media-view="map">
+            <div class="plant-map-titlebar">
+              <div class="plant-map-titlebar__left">
+                <div class="right-side-tabs plant-media-tabs" role="group" aria-label="Vista del panel de planta">
+                  <button type="button" class="right-side-tab is-active" data-plant-media-control="map" aria-pressed="true">Mapa</button>
+                  <button type="button" class="right-side-tab" data-plant-media-control="photos" aria-pressed="false">Fotos <span class="pill pill--inline">{{ plant_photo_entries|length }}</span></button>
+                </div>
+                <span class="meta-label plant-map-current-label" data-plant-map-title>
+                  {% if record.latitude and record.longitude %}Ubicacion en mapa{% else %}Ubicacion de la finca{% endif %}
+                </span>
+              </div>
+              <span class="plant-map-coords" data-plant-map-coords{% if not record.latitude or not record.longitude %} hidden{% endif %}>
+                {% if record.latitude and record.longitude %}{{ record.latitude|floatformat:5 }}, {{ record.longitude|floatformat:5 }}{% endif %}
+              </span>
+            </div>
+            <div data-plant-media-panel="map">
+              {% if can_manage_farms %}
+                <div class="plant-icon-picker" data-plant-icon-picker hidden>
+                  <span class="plant-icon-picker__label">Elige un ícono para la planta:</span>
+                  <div class="plant-icon-picker__grid" data-plant-icon-grid></div>
+                </div>
+              {% endif %}
+              <div class="map-preview map-preview--tall {% if not record.latitude or not record.longitude %}map-preview--no-plant-loc{% endif %}">
+                <div
+                  id="plant-map-preview"
+                  class="map-preview-canvas"
+                  data-lat="{% if record.latitude and record.longitude %}{{ record.latitude|unlocalize }}{% else %}{{ record.farm.latitude|unlocalize }}{% endif %}"
+                  data-lon="{% if record.latitude and record.longitude %}{{ record.longitude|unlocalize }}{% else %}{{ record.farm.longitude|unlocalize }}{% endif %}"
+                  {% if not record.latitude or not record.longitude %}data-no-plant-location="1"{% endif %}
+                ></div>
+                <div class="plant-loc-hint" data-plant-loc-hint hidden>Haz click sobre el mapa para fijar la ubicacion</div>
+              </div>
+            </div>
+            <div class="plant-photo-panel" data-plant-media-panel="photos" hidden>
+              {% if plant_photo_entries %}
+                <div class="plant-photo-stage">
+                  {% for entry in plant_photo_entries %}
+                    <figure class="plant-photo-slide" data-plant-photo-slide="{{ forloop.counter0 }}"{% if not forloop.first %} hidden{% endif %}>
+                      <a href="{{ entry.image_url }}" target="_blank" rel="noopener noreferrer">
+                        <img src="{{ entry.image_url }}" alt="Foto {{ entry.created_at|date:'d/m/Y' }}">
+                      </a>
+                      <figcaption>
+                        {% if entry.kind == "scan" %}<span class="pill">Foto + IA</span>{% else %}<span class="pill pill--ghost">Foto</span>{% endif %}
+                        <span>{{ entry.created_at|date:"d/m/Y H:i" }}</span>
+                      </figcaption>
+                    </figure>
+                  {% endfor %}
+                </div>
+                {% if plant_photo_entries|length > 1 %}
+                  <div class="plant-photo-thumbs" aria-label="Fotos de la planta">
+                    {% for entry in plant_photo_entries %}
+                      <button type="button" class="plant-photo-thumb{% if forloop.first %} is-active{% endif %}" data-plant-photo-thumb="{{ forloop.counter0 }}" aria-label="Ver foto {{ forloop.counter }}">
+                        <img src="{{ entry.image_url }}" alt="">
+                      </button>
+                    {% endfor %}
+                  </div>
+                {% endif %}
+              {% else %}
+                <div class="plant-photo-empty">
+                  <span class="meta-label">Fotos</span>
+                  <p class="muted">Sin fotos registradas.</p>
+                </div>
+              {% endif %}
+            </div>
+          </div>
+        {% else %}
+          <div class="map-preview-empty">Sin ubicacion definida.</div>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  {# --- Tab: Bitácora (fotos + scans IA + consultas chat) --- #}
+  <section class="panel plant-detail-panel" data-plant-panel="bitacora" hidden>
+    <div class="section-head">
+      <h2>Bitácora</h2>
+    </div>
+
+    {% if can_manage_farms %}
+      <div class="bitacora-new" data-bitacora-new data-scan-url="{% url 'plant_scan_create' record.id %}">
+        {% csrf_token %}
+        <input type="file" accept="image/*" capture="environment" hidden data-bitacora-input>
+        <button type="button" class="btn primary" data-bitacora-trigger>Nueva entrada</button>
+        <span class="muted bitacora-new__state" hidden data-bitacora-state></span>
+      </div>
+    {% endif %}
+    {% if recommendation_entries %}
+      <ul class="bitacora-list">
+        {% for entry in recommendation_entries %}
+          <li class="bitacora-entry bitacora-entry--{{ entry.kind }}" data-bitacora-entry data-entry-kind="{{ entry.kind }}" {% if entry.task_create_url %}data-task-create-url="{{ entry.task_create_url }}"{% endif %} {% if entry.task_dismiss_url %}data-task-dismiss-url="{{ entry.task_dismiss_url }}"{% endif %}>
+            <div class="bitacora-entry__head">
+              <div class="bitacora-entry__heading">
+                <span class="bitacora-entry__date">{{ entry.created_at|date:"d/m/Y H:i" }}</span>
+                {% if entry.kind == "scan" %}
+                  <span class="pill">Foto + IA</span>
+                {% elif entry.kind == "photo" %}
+                  <span class="pill pill--ghost">Foto</span>
+                {% elif entry.kind == "abono" %}
+                  <span class="pill">Abono</span>
+                  {% if entry.fertilizer_type_display %}<span class="pill pill--ghost">{{ entry.fertilizer_type_display }}{% if entry.npk_display %} {{ entry.npk_display }}{% endif %}</span>{% endif %}
+                {% else %}
+                  <span class="pill">Consulta</span>
+                  {% if entry.status %}<span class="pill pill--ghost">{{ entry.status }}</span>{% endif %}
+                {% endif %}
+                {% if entry.created_by %}<span class="muted">{{ entry.created_by }}</span>{% endif %}
+              </div>
+              {% if can_manage_farms and entry.kind == "chat" %}
+                <form method="post" action="{{ entry.delete_url }}" data-confirm="¿Eliminar esta consulta?">
+                  {% csrf_token %}
+                  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                  <button class="btn small ghost danger" type="submit">Eliminar</button>
+                </form>
+              {% endif %}
+            </div>
+
+            <div class="bitacora-entry__body">
+              {% if entry.image_url %}
+                <a class="bitacora-entry__photo" href="{{ entry.image_url }}" target="_blank" rel="noopener noreferrer">
+                  <img src="{{ entry.image_url }}" alt="Foto {{ entry.created_at|date:'d/m/Y' }}">
+                </a>
+              {% endif %}
+
+              <div class="bitacora-entry__content">
+                {% if entry.kind == "abono" %}
+                  <div class="bitacora-abono">
+                    {% if entry.objective %}<p><strong>Objetivo:</strong> {{ entry.objective }}</p>{% endif %}
+                    <p class="muted">
+                      {% if entry.fertilizer_type_display %}{{ entry.fertilizer_type_display }}{% if entry.npk_display %} {{ entry.npk_display }}{% endif %} · {% endif %}Aplicado {{ entry.event_date|date:"d/m/Y" }}
+                    </p>
+                    {% if entry.note %}<p>{{ entry.note }}</p>{% endif %}
+                  </div>
+                {% endif %}
+                {% if entry.prompt %}
+                  <p class="muted"><strong>Pregunta:</strong> {{ entry.prompt }}</p>
+                {% endif %}
+
+                {% if entry.kind == "scan" and entry.context_snapshot %}
+                  {% with snap=entry.context_snapshot %}
+                    <div class="bitacora-snapshot">
+                      {% if snap.water_last_date %}<span class="bitacora-snapshot__chip"><strong>Última riega:</strong> {{ snap.water_last_date }} ({{ snap.water_days_since }}d, {{ snap.water_health_pct }}%)</span>{% endif %}
+                      {% if snap.fertilizer_last_date %}<span class="bitacora-snapshot__chip"><strong>Última abonada:</strong> {{ snap.fertilizer_last_date }} ({{ snap.fertilizer_days_since }}d, {{ snap.fertilizer_health_pct }}%)</span>{% endif %}
+                      {% if snap.pruning_last_date %}<span class="bitacora-snapshot__chip"><strong>Última poda:</strong> {{ snap.pruning_last_date }} ({{ snap.pruning_age_pct }}%)</span>{% endif %}
+                      {% if snap.moon_phase %}<span class="bitacora-snapshot__chip"><strong>Luna:</strong> {{ snap.moon_phase }} ({{ snap.pruning_moon_quality_pct }}%)</span>{% endif %}
+                      {% if snap.phenological_stage %}<span class="bitacora-snapshot__chip"><strong>Etapa:</strong> {{ snap.phenological_stage }}</span>{% endif %}
+                      {% if snap.health_status %}<span class="bitacora-snapshot__chip"><strong>Sanidad:</strong> {{ snap.health_status }}</span>{% endif %}
+                    </div>
+                  {% endwith %}
+                {% endif %}
+
+                {% if entry.kind == "scan" and entry.ai_tasks %}
+                  <div class="bitacora-todos" data-bitacora-todos>
+                    {% for task in entry.ai_tasks %}
+                      <div class="bitacora-todo" data-task-index="{{ task.id }}" {% if task.task_id %}data-task-created="{{ task.task_id }}"{% endif %}>
+                        <div class="bitacora-todo__main">
+                          <strong>{{ task.titulo }}</strong>
+                          {% if task.detalle %}<p class="muted">{{ task.detalle }}</p>{% endif %}
+                          <p class="muted" style="font-size:.75rem">Sugerida para en {{ task.dias_para_realizar }} día{{ task.dias_para_realizar|pluralize:"s" }}</p>
+                        </div>
+                        <div class="bitacora-todo__action">
+                          {% if can_manage_farms %}
+                            {% if task.task_id %}
+                              <span class="pill pill--ghost">Tarea creada</span>
+                            {% else %}
+                              <button type="button" class="btn small primary" data-bitacora-create-task data-task-index="{{ task.id }}">Crear tarea</button>
+                              <button type="button" class="btn small ghost" data-bitacora-dismiss-task data-task-index="{{ task.id }}">Ignorar</button>
+                            {% endif %}
+                          {% endif %}
+                        </div>
+                      </div>
+                    {% endfor %}
+                  </div>
+                {% elif entry.answer_text %}
+                  <div class="botscora-result-text"><pre>{{ entry.answer_text }}</pre></div>
+                {% endif %}
+
+                {% if entry.applied_at %}
+                  <p class="muted" style="font-size:.75rem">Aplicada: {{ entry.applied_at|date:"d/m/Y" }}</p>
+                {% endif %}
+                {% if entry.ai_model %}
+                  <p class="muted" style="font-size:.75rem">Modelo: {{ entry.ai_model }}</p>
+                {% endif %}
+              </div>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">Sin entradas. Toma una foto para que la IA recomiende tareas.</p>
+    {% endif %}
+  </section>
+
+  {# --- Modal de cuidados (riega/abono/poda) --- #}
+  <div id="care-modal" class="botscora-modal" hidden
+       {% if can_manage_farms %}data-freq-url="{% url 'plant_care_frequency_api' record.id %}"{% endif %}>
+    <div class="botscora-backdrop" data-care-close></div>
+    <div class="botscora-card care-card" role="dialog" aria-modal="true" aria-labelledby="care-title">
+      <header class="botscora-head">
+        <h2 id="care-title">Cuidados</h2>
+        <button type="button" class="botscora-close" data-care-close aria-label="Cerrar">&times;</button>
+      </header>
+      <div class="care-modal-body">
+        <div class="care-status">
+          <div class="care-status__body" data-care-status></div>
+          {% if can_manage_farms %}
+            <div class="care-status__tools">
+              <button type="button" class="btn small primary" data-care-freq-toggle>Editar</button>
+              <div class="plant-edit-confirm" data-care-freq-confirm hidden>
+                <span class="plant-edit-confirm__label">¿Guardar cambios?</span>
+                <button type="button" class="btn small primary" data-care-freq-save>Guardar</button>
+                <button type="button" class="btn small ghost" data-care-freq-cancel>No guardar</button>
+              </div>
+            </div>
+          {% endif %}
+        </div>
+        <div class="care-history">
+          <h3>Historial</h3>
+          <ul class="care-history__list" data-care-history>
+            <li class="muted">Sin registros.</li>
+          </ul>
+        </div>
+        {% if can_manage_farms %}
+        <div class="care-actions" data-care-actions>
+          <h3>Registrar</h3>
+          <div class="care-action-buttons">
+            <button type="button" class="btn small" data-care-register="riega">+ Riega</button>
+            <button type="button" class="btn small" data-care-register="abono">+ Abono</button>
+            <button type="button" class="btn small" data-care-register="poda">+ Poda</button>
+          </div>
+          <textarea data-care-note rows="2" placeholder="Nota (opcional)" class="care-note"></textarea>
+        </div>
+        {% endif %}
+        <div class="care-state muted" data-care-state hidden></div>
+      </div>
+    </div>
+  </div>
+  {% if can_manage_farms %}
+  <div id="care-reset-modal" class="botscora-modal" hidden
+       data-care-api-url="{% url 'plant_care_api' record.id %}">
+    <div class="botscora-backdrop" data-reset-close></div>
+    <div class="botscora-card care-reset-card" role="dialog" aria-modal="true" aria-labelledby="care-reset-title">
+      <header class="botscora-head">
+        <h2 id="care-reset-title">Reiniciar métrica</h2>
+        <button type="button" class="botscora-close" data-reset-close aria-label="Cerrar">&times;</button>
+      </header>
+      <div class="care-reset-body">
+        <p data-reset-text>¿Marcar como hecho hoy?</p>
+        <label class="care-reset-skip">
+          <input type="checkbox" data-reset-skip>
+          <span>No volver a mostrar este aviso</span>
+        </label>
+        <span class="care-state muted" data-reset-state hidden></span>
+        <div class="care-reset-foot">
+          <button type="button" class="btn ghost" data-reset-close>Cancelar</button>
+          <button type="button" class="btn primary" data-reset-accept>Aceptar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="abono-modal" class="botscora-modal" hidden
+       data-care-api-url="{% url 'plant_care_api' record.id %}"
+       data-abono-suggest-url="{% url 'abono_objective_suggest_api' %}">
+    <div class="botscora-backdrop" data-abono-close></div>
+    <div class="botscora-card abono-card" role="dialog" aria-modal="true" aria-labelledby="abono-title">
+      <header class="botscora-head">
+        <h2 id="abono-title">Registrar abono</h2>
+        <button type="button" class="botscora-close" data-abono-close aria-label="Cerrar">&times;</button>
+      </header>
+      <div class="abono-body">
+        <div class="abono-field">
+          <span class="abono-label">Tipo de abono</span>
+          <div class="abono-types" role="group" aria-label="Tipo de abono">
+            <button type="button" class="btn small ghost abono-type" data-abono-type="npk">NPK</button>
+            <button type="button" class="btn small ghost abono-type" data-abono-type="organico">Orgánico</button>
+            <button type="button" class="btn small ghost abono-type" data-abono-type="general">General</button>
+          </div>
+        </div>
+        <div class="abono-field abono-npk" data-abono-npk hidden>
+          <span class="abono-label">Composición N-P-K (%)</span>
+          <div class="abono-npk-inputs">
+            <label>N <input type="number" min="0" max="100" inputmode="numeric" data-abono-n placeholder="0"></label>
+            <label>P <input type="number" min="0" max="100" inputmode="numeric" data-abono-p placeholder="0"></label>
+            <label>K <input type="number" min="0" max="100" inputmode="numeric" data-abono-k placeholder="0"></label>
+          </div>
+        </div>
+        <div class="abono-field" data-abono-objective-field hidden>
+          <span class="abono-label">Objetivo</span>
+          <p class="abono-suggestion" data-abono-suggestion hidden></p>
+          <div class="abono-objectives" data-abono-objectives role="group" aria-label="Objetivo del abono"></div>
+          <input type="text" class="abono-other" data-abono-other placeholder="Otro objetivo…" maxlength="40" hidden>
+        </div>
+        <span class="care-state muted" data-abono-state hidden></span>
+        <div class="abono-foot">
+          <button type="button" class="btn ghost" data-abono-close>Cancelar</button>
+          <button type="button" class="btn primary" data-abono-save>Registrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+  <script src="{% static 'fincas/care_bars.js' %}" defer></script>
+  {% if can_manage_farms %}
+    <script src="{% static 'fincas/plant_inline_edit.js' %}" defer></script>
+    <script src="{% static 'fincas/care_metrics.js' %}?v=care-card-close-20260605" defer></script>
+    <script src="{% static 'fincas/care_actions.js' %}" defer></script>
+    <script>
+      (function () {
+        var input = document.querySelector("[data-plant-area-color]");
+        if (!input) return;
+        function csrf() {
+          var m = document.cookie.match(/csrftoken=([^;]+)/);
+          return m ? m[1] : "";
+        }
+        var timer = null;
+        input.addEventListener("input", function () {
+          if (timer) clearTimeout(timer);
+          var color = input.value;
+          timer = setTimeout(function () {
+            fetch(input.dataset.colorUrl, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "X-CSRFToken": csrf() },
+              body: JSON.stringify({ color: color }),
+            }).catch(function () {});
+          }, 250);
+        });
+      })();
+    </script>
+  {% endif %}
+
+  {% if can_manage_farms %}
+    <script>
+      (function () {
+        function csrfToken(form) {
+          if (form) {
+            var t = form.querySelector("input[name=csrfmiddlewaretoken]");
+            if (t) return t.value;
+          }
+          var m = document.cookie.match(/csrftoken=([^;]+)/);
+          return m ? m[1] : "";
+        }
+        var wrap = document.querySelector("[data-bitacora-new]");
+        if (!wrap) return;
+        var trigger = wrap.querySelector("[data-bitacora-trigger]");
+        var input = wrap.querySelector("[data-bitacora-input]");
+        var stateEl = wrap.querySelector("[data-bitacora-state]");
+        var scanUrl = wrap.dataset.scanUrl;
+
+        function setState(msg, isError) {
+          if (!stateEl) return;
+          if (!msg) { stateEl.hidden = true; stateEl.textContent = ""; stateEl.style.color = ""; return; }
+          stateEl.hidden = false;
+          stateEl.textContent = msg;
+          stateEl.style.color = isError ? "#b91c1c" : "";
+        }
+
+        function uploadFile(file) {
+          if (!file || !scanUrl) return;
+          trigger.disabled = true;
+          setState("Subiendo foto y consultando a la IA...");
+          var fd = new FormData();
+          fd.append("image", file);
+          fetch(scanUrl, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "X-CSRFToken": csrfToken(wrap) },
+            body: fd,
+          })
+            .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+            .then(function (res) {
+              if (!res.ok) throw new Error((res.data && res.data.error) || "Error al guardar.");
+              setState("Listo, refrescando bitácora...");
+              var modal = document.getElementById("plant-modal");
+              if (modal && typeof window.openPlantModal === "function") {
+                var plantId = "{{ record.id }}";
+                window.openPlantModal("/cultivos/" + plantId + "/?modal=1#bitacora", "{{ record.display_name|escapejs }}");
+              } else {
+                window.location.reload();
+              }
+            })
+            .catch(function (err) {
+              setState("Error: " + (err && err.message ? err.message : err), true);
+              trigger.disabled = false;
+            });
+        }
+
+        trigger.addEventListener("click", function () { input.click(); });
+        input.addEventListener("change", function () {
+          var f = input.files && input.files[0];
+          if (f) uploadFile(f);
+        });
+      })();
+    </script>
+    <script>
+      (function () {
+        function csrfToken() {
+          var m = document.cookie.match(/csrftoken=([^;]+)/);
+          if (m) return m[1];
+          var el = document.querySelector("[name=csrfmiddlewaretoken]");
+          return el ? el.value : "";
+        }
+        document.addEventListener("click", function (e) {
+          var btn = e.target.closest("[data-bitacora-create-task]");
+          if (!btn) return;
+          var entry = btn.closest("[data-bitacora-entry]");
+          if (!entry) return;
+          var url = entry.dataset.taskCreateUrl;
+          if (!url) return;
+          var idx = parseInt(btn.dataset.taskIndex, 10);
+          if (isNaN(idx)) return;
+          btn.disabled = true;
+          btn.textContent = "Creando...";
+          fetch(url, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {
+              "content-type": "application/json",
+              "x-csrftoken": csrfToken(),
+            },
+            body: JSON.stringify({ task_index: idx }),
+          })
+            .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+            .then(function (res) {
+              if (!res.ok || !res.data.ok) throw new Error(res.data.error || "Error al crear tarea");
+              var todo = btn.closest(".bitacora-todo");
+              if (todo) todo.remove();
+            })
+            .catch(function (err) {
+              btn.disabled = false;
+              btn.textContent = "Crear tarea";
+              alert("Error: " + (err && err.message ? err.message : err));
+            });
+        });
+        document.addEventListener("click", function (e) {
+          var btn = e.target.closest("[data-bitacora-dismiss-task]");
+          if (!btn) return;
+          var entry = btn.closest("[data-bitacora-entry]");
+          if (!entry) return;
+          var url = entry.dataset.taskDismissUrl;
+          if (!url) return;
+          var idx = parseInt(btn.dataset.taskIndex, 10);
+          if (isNaN(idx)) return;
+          if (!confirm("¿Ignorar esta propuesta? Se eliminará de la bitácora.")) return;
+          btn.disabled = true;
+          btn.textContent = "Ignorando...";
+          fetch(url, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {
+              "content-type": "application/json",
+              "x-csrftoken": csrfToken(),
+            },
+            body: JSON.stringify({ task_index: idx }),
+          })
+            .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+            .then(function (res) {
+              if (!res.ok || !res.data.ok) throw new Error(res.data.error || "Error al ignorar propuesta");
+              var todo = btn.closest(".bitacora-todo");
+              if (todo) todo.remove();
+            })
+            .catch(function (err) {
+              btn.disabled = false;
+              btn.textContent = "Ignorar";
+              alert("Error: " + (err && err.message ? err.message : err));
+            });
+        });
+      })();
+    </script>
+  {% endif %}
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+    defer
+  ></script>
+  <script>
+    (function () {
+      var tabs = document.querySelectorAll("[data-plant-tab]");
+      var panels = document.querySelectorAll("[data-plant-panel]");
+
+      function activate(tabId) {
+        tabs.forEach(function (t) {
+          t.classList.toggle("is-active", t.dataset.plantTab === tabId);
+        });
+        panels.forEach(function (p) {
+          p.hidden = p.dataset.plantPanel !== tabId;
+        });
+        try { history.replaceState(null, "", "#" + tabId); } catch (e) {}
+        if (tabId === "detalles") {
+          setTimeout(function () {
+            if (window._plantMap) { window._plantMap.invalidateSize(); }
+          }, 50);
+        }
+      }
+
+      tabs.forEach(function (tab) {
+        tab.addEventListener("click", function () { activate(tab.dataset.plantTab); });
+      });
+
+      var initial = (location.hash || "").replace("#", "");
+      var valid = Array.from(tabs).map(function (t) { return t.dataset.plantTab; });
+      activate(valid.includes(initial) ? initial : valid[0]);
+
+      (function initPlantMediaPanel() {
+        var root = document.querySelector("[data-plant-media]");
+        if (!root) return;
+        var controls = Array.from(root.querySelectorAll("[data-plant-media-control]"));
+        var panels = Array.from(root.querySelectorAll("[data-plant-media-panel]"));
+        var thumbs = Array.from(root.querySelectorAll("[data-plant-photo-thumb]"));
+        var slides = Array.from(root.querySelectorAll("[data-plant-photo-slide]"));
+
+        function setView(view) {
+          root.dataset.plantMediaView = view;
+          controls.forEach(function (control) {
+            var active = control.dataset.plantMediaControl === view;
+            control.classList.toggle("is-active", active);
+            control.setAttribute("aria-pressed", active ? "true" : "false");
+          });
+          panels.forEach(function (panel) {
+            panel.hidden = panel.dataset.plantMediaPanel !== view;
+          });
+          if (view === "map") {
+            setTimeout(function () {
+              if (window._plantMap) window._plantMap.invalidateSize();
+            }, 50);
+          }
+        }
+
+        function setPhoto(index) {
+          slides.forEach(function (slide) {
+            slide.hidden = slide.dataset.plantPhotoSlide !== String(index);
+          });
+          thumbs.forEach(function (thumb) {
+            thumb.classList.toggle("is-active", thumb.dataset.plantPhotoThumb === String(index));
+          });
+        }
+
+        controls.forEach(function (control) {
+          control.addEventListener("click", function () {
+            setView(control.dataset.plantMediaControl || "map");
+          });
+        });
+        thumbs.forEach(function (thumb) {
+          thumb.addEventListener("click", function () {
+            setPhoto(thumb.dataset.plantPhotoThumb || "0");
+          });
+        });
+        window.MiFincaPlantMedia = { setView: setView };
+        setView("map");
+      })();
+
+      var PLANT_ICONS = [
+        { key: "cafe", label: "Café", emoji: "☕" },
+        { key: "rosa", label: "Rosa", emoji: "🌹" },
+        { key: "limon", label: "Cítrico", emoji: "🍋" },
+        { key: "naranja", label: "Naranja", emoji: "🍊" },
+        { key: "manzana", label: "Manzana", emoji: "🍎" },
+        { key: "uva", label: "Uva", emoji: "🍇" },
+        { key: "fresa", label: "Fresa", emoji: "🍓" },
+        { key: "cereza", label: "Cereza", emoji: "🍒" },
+        { key: "tomate", label: "Tomate", emoji: "🍅" },
+        { key: "maiz", label: "Maíz", emoji: "🌽" },
+        { key: "platano", label: "Plátano", emoji: "🍌" },
+        { key: "aguacate", label: "Aguacate", emoji: "🥑" },
+        { key: "lechuga", label: "Lechuga", emoji: "🥬" },
+        { key: "zanahoria", label: "Zanahoria", emoji: "🥕" },
+        { key: "pepino", label: "Pepino", emoji: "🥒" },
+        { key: "brocoli", label: "Brócoli", emoji: "🥦" },
+        { key: "papa", label: "Papa", emoji: "🥔" },
+        { key: "cebolla", label: "Cebolla", emoji: "🧅" },
+        { key: "ajo", label: "Ajo", emoji: "🧄" },
+        { key: "frijol", label: "Frijol", emoji: "🫘" },
+        { key: "mani", label: "Maní", emoji: "🥜" },
+        { key: "chile", label: "Chile", emoji: "🌶️" },
+        { key: "papaya", label: "Papaya", emoji: "🥭" },
+        { key: "coco", label: "Coco", emoji: "🥥" },
+        { key: "pina", label: "Piña", emoji: "🍍" },
+        { key: "sandia", label: "Sandía", emoji: "🍉" },
+        { key: "melon", label: "Melón", emoji: "🍈" },
+        { key: "kiwi", label: "Kiwi", emoji: "🥝" },
+        { key: "berenjena", label: "Berenjena", emoji: "🍆" },
+        { key: "champinon", label: "Hongo", emoji: "🍄" },
+        { key: "arbol", label: "Árbol", emoji: "🌳" },
+        { key: "palmera", label: "Palmera", emoji: "🌴" },
+        { key: "conifera", label: "Conífera", emoji: "🌲" },
+        { key: "cactus", label: "Cactus", emoji: "🌵" },
+        { key: "planta", label: "Planta", emoji: "🌱" },
+        { key: "hierba", label: "Hierba", emoji: "🌿" },
+        { key: "trebol", label: "Trébol", emoji: "🍀" },
+        { key: "hoja", label: "Hoja", emoji: "🍃" },
+        { key: "flor", label: "Flor", emoji: "🌸" },
+        { key: "tulipan", label: "Tulipán", emoji: "🌷" },
+        { key: "girasol", label: "Girasol", emoji: "🌻" },
+      ];
+
+      function plantMarkerImageUrl() {
+        var el = document.querySelector("[data-plant-marker-image]");
+        return el && el.dataset.plantMarkerImage ? el.dataset.plantMarkerImage : "";
+      }
+
+      function makePlantDivIcon(iconKey) {
+        var imgUrl = plantMarkerImageUrl();
+        if (imgUrl) {
+          return L.divIcon({
+            className: "plant-marker-icon plant-marker-icon--photo",
+            html: '<span class="plant-marker-photo" style="background-image:url(\'' + imgUrl + '\')"></span>',
+            iconSize: [38, 38],
+            iconAnchor: [19, 19],
+          });
+        }
+        var icon = PLANT_ICONS.find(function (x) { return x.key === iconKey; });
+        var emoji = icon ? icon.emoji : "🌱";
+        return L.divIcon({
+          className: "plant-marker-icon plant-marker-icon--emoji",
+          html: '<span class="plant-marker-emoji">' + emoji + '</span>',
+          iconSize: [34, 34],
+          iconAnchor: [17, 17],
+        });
+      }
+
+      var plantMarker = null;
+      function initMap() {
+        var mapEl = document.getElementById("plant-map-preview");
+        if (!mapEl || typeof L === "undefined" || !window.MiFincaUtils) return false;
+        var lat = parseFloat(mapEl.dataset.lat);
+        var lon = parseFloat(mapEl.dataset.lon);
+        if (isNaN(lat) || isNaN(lon)) return true;
+        var noPlantLoc = mapEl.dataset.noPlantLocation === "1";
+        var tileMaxNativeZoom = 19;
+        var maxZoom = 24;
+        var summaryMaxZoom = tileMaxNativeZoom - 1;
+        var farmFitPadding = L.point(8, 8);
+        var map = L.map("plant-map-preview", {
+          zoomControl: false,
+          scrollWheelZoom: false,
+          doubleClickZoom: false,
+          boxZoom: false,
+          dragging: false,
+          touchZoom: false,
+          keyboard: false,
+          maxZoom: maxZoom,
+          zoomSnap: 0.5,
+          zoomDelta: 0.5,
+        }).setView([lat, lon], summaryMaxZoom);
+        window._plantMap = map;
+
+        // Tiles base (Esri) por debajo del mapa aéreo de dron.
+        L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+          attribution: "Tiles &copy; Esri",
+          maxZoom: maxZoom,
+          maxNativeZoom: tileMaxNativeZoom,
+        }).addTo(map);
+
+        // Aerial overlay si existe.
+        var aerialEl = document.getElementById("plant-farm-aerial");
+        var aerialController = null;
+        if (aerialEl) {
+          try {
+            var aerial = JSON.parse(aerialEl.textContent || "{}");
+            if (aerial && aerial.image_url && window.MiFincaUtils.addAerialOverlay) {
+              aerialController = window.MiFincaUtils.addAerialOverlay(map, aerial, { opacity: 1 });
+            }
+          } catch (e) { /* ignore */ }
+        }
+
+        function focusFarmBounds(bounds) {
+          if (!bounds || !bounds.isValid || !bounds.isValid()) return false;
+          map.invalidateSize(false);
+          var targetZoom = map.getBoundsZoom(bounds, false, farmFitPadding);
+          if (!Number.isFinite(targetZoom)) {
+            targetZoom = summaryMaxZoom;
+          }
+          targetZoom = Math.min(maxZoom, targetZoom);
+          map.setView(bounds.getCenter(), targetZoom, { animate: false });
+          return true;
+        }
+
+        function scheduleFarmFocus(bounds) {
+          focusFarmBounds(bounds);
+          requestAnimationFrame(function () { focusFarmBounds(bounds); });
+          setTimeout(function () { focusFarmBounds(bounds); }, 120);
+          setTimeout(function () { focusFarmBounds(bounds); }, 450);
+        }
+
+        // Polígono de la finca + fitBounds para encuadrar solo la finca
+        var polyEl = document.getElementById("plant-farm-polygon");
+        var fitTarget = null;
+        if (polyEl) {
+          try {
+            var poly = JSON.parse(polyEl.textContent || "null");
+            var layer = null;
+            var style = { color: "#84cc16", weight: 2, fillColor: "#84cc16", fillOpacity: 0.08 };
+            if (poly && poly.type && poly.coordinates) {
+              layer = L.geoJSON(poly, { style: style }).addTo(map);
+            } else if (Array.isArray(poly) && poly.length >= 3) {
+              layer = L.polygon(poly, style).addTo(map);
+            }
+            if (layer && layer.getBounds) {
+              fitTarget = layer.getBounds();
+            }
+          } catch (e) { /* ignore */ }
+        }
+        if (fitTarget && fitTarget.isValid && fitTarget.isValid()) {
+          scheduleFarmFocus(fitTarget);
+          map.setMaxBounds(fitTarget.pad(2.0));
+        } else if (
+          aerialController &&
+          aerialController.bounds &&
+          aerialController.bounds.isValid &&
+          aerialController.bounds.isValid()
+        ) {
+          map.fitBounds(aerialController.bounds, { padding: [24, 24], maxZoom: summaryMaxZoom });
+          map.setMaxBounds(aerialController.bounds.pad(1.5));
+        }
+
+        if (!noPlantLoc) {
+          var existingIcon = (document.querySelector("[data-plant-marker-icon]") || {}).dataset
+            ? document.querySelector("[data-plant-marker-icon]").dataset.plantMarkerIcon
+            : "";
+          plantMarker = L.marker([lat, lon], { icon: makePlantDivIcon(existingIcon) }).addTo(map);
+        }
+        return true;
+      }
+      if (!initMap()) {
+        var tries = 0;
+        var iv = setInterval(function () {
+          tries++;
+          if (initMap() || tries > 20) clearInterval(iv);
+        }, 100);
+      }
+
+      // --- Modo "click para fijar ubicación" ---
+      var mapWrapper = document.querySelector("[data-plant-loc-update-url]");
+      if (mapWrapper) {
+        var updateUrl = mapWrapper.dataset.plantLocUpdateUrl;
+        var controlsRoot = document.querySelector("[data-plant-detail-toolbar]") || mapWrapper;
+        var toolbarEl = controlsRoot && controlsRoot.matches && controlsRoot.matches("[data-plant-detail-toolbar]") ? controlsRoot : null;
+        var editBtn = controlsRoot.querySelector("[data-plant-loc-edit]");
+        var iconEditBtn = controlsRoot.querySelector("[data-plant-icon-edit]");
+        var deleteBtn = controlsRoot.querySelector("[data-plant-loc-delete]");
+        var cancelBtn = controlsRoot.querySelector("[data-plant-loc-cancel]");
+        var hintEl = mapWrapper.querySelector("[data-plant-loc-hint]");
+        var mapPreview = mapWrapper.querySelector(".map-preview");
+        var actionsEl = controlsRoot.querySelector("[data-plant-map-actions]");
+        var titleEl = controlsRoot.querySelector("[data-plant-map-title]") || mapWrapper.querySelector("[data-plant-map-title]");
+        var coordEl = mapWrapper.querySelector("[data-plant-map-coords]");
+        var gmapsLink = controlsRoot.querySelector("[data-plant-map-gmaps]");
+        var wazeLink = controlsRoot.querySelector("[data-plant-map-waze]");
+        var pickerEl = mapWrapper.querySelector("[data-plant-icon-picker]");
+        var pickerGrid = mapWrapper.querySelector("[data-plant-icon-grid]");
+        var placing = false;
+        var pickedIcon = mapWrapper.dataset.plantMarkerIcon || "";
+
+        function csrfToken() {
+          var m = document.cookie.match(/csrftoken=([^;]+)/);
+          if (m) return m[1];
+          var el = document.querySelector("[name=csrfmiddlewaretoken]");
+          return el ? el.value : "";
+        }
+
+        function setPlacing(on) {
+          placing = on;
+          if (mapPreview) mapPreview.classList.toggle("is-placing", on);
+          if (hintEl) hintEl.hidden = !on;
+          if (cancelBtn) cancelBtn.hidden = !on;
+          if (window._plantMap) {
+            var container = window._plantMap.getContainer();
+            container.style.cursor = on ? "crosshair" : "";
+            // Habilitar dragging temporal solo cuando NO estamos colocando, para que el mapa quede fijo
+            // (queremos clic = fijar, no clic = pan)
+            if (on) {
+              container.classList.add("is-placing-mode");
+            } else {
+              container.classList.remove("is-placing-mode");
+            }
+          }
+        }
+
+        function buildPicker() {
+          if (!pickerGrid || pickerGrid.dataset.built === "1") return;
+          PLANT_ICONS.forEach(function (icon) {
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "plant-icon-option";
+            btn.dataset.iconKey = icon.key;
+            btn.title = icon.label;
+            btn.innerHTML = '<span class="plant-icon-option__glyph">' + icon.emoji + '</span><span class="plant-icon-option__label">' + icon.label + '</span>';
+            btn.addEventListener("click", function () {
+              pickedIcon = icon.key;
+              var iconOnly = pickerEl && pickerEl.dataset.iconOnly === "1";
+              if (pickerEl) {
+                pickerEl.hidden = true;
+                delete pickerEl.dataset.iconOnly;
+              }
+              if (iconOnly) {
+                // Solo guardar el icono, sin mover marker
+                var curLat = parseFloat(mapWrapper.dataset.plantLocLat);
+                var curLon = parseFloat(mapWrapper.dataset.plantLocLon);
+                if (isNaN(curLat) || isNaN(curLon)) {
+                  alert("No hay ubicación para cambiar el ícono.");
+                  showLocationButtons(true);
+                  return;
+                }
+                postUpdate({ marker_icon: pickedIcon })
+                  .then(function (data) {
+                    if (plantMarker && window._plantMap) {
+                      window._plantMap.removeLayer(plantMarker);
+                    }
+                    plantMarker = L.marker([curLat, curLon], { icon: makePlantDivIcon(pickedIcon) }).addTo(window._plantMap);
+                    mapWrapper.dataset.plantMarkerIcon = pickedIcon;
+                    showLocationButtons(true);
+                  })
+                  .catch(function (err) {
+                    alert("Error al guardar ícono: " + (err && err.message ? err.message : err));
+                    showLocationButtons(true);
+                  });
+              } else {
+                setPlacing(true);
+              }
+            });
+            pickerGrid.appendChild(btn);
+          });
+          pickerGrid.dataset.built = "1";
+        }
+
+        function showPicker() {
+          if (window.MiFincaPlantMedia && typeof window.MiFincaPlantMedia.setView === "function") {
+            window.MiFincaPlantMedia.setView("map");
+          }
+          buildPicker();
+          if (pickerEl) pickerEl.hidden = false;
+          if (editBtn) editBtn.hidden = true;
+          if (iconEditBtn) iconEditBtn.hidden = true;
+          if (deleteBtn) deleteBtn.hidden = true;
+          if (cancelBtn) cancelBtn.hidden = false;
+        }
+
+        function postUpdate(payload) {
+          return fetch(updateUrl, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {
+              "content-type": "application/json",
+              "x-csrftoken": csrfToken(),
+              "x-requested-with": "fetch",
+            },
+            body: JSON.stringify(payload),
+          }).then(function (r) {
+            return r.text().then(function (text) {
+              var data;
+              try { data = JSON.parse(text); } catch (e) {
+                throw new Error("Respuesta inválida del servidor (status " + r.status + ")");
+              }
+              if (!r.ok || !data.ok) throw new Error(data.error || ("Error " + r.status));
+              return data;
+            });
+          });
+        }
+
+        function saveLocation(lat, lon, icon) {
+          return postUpdate({
+            latitude: lat.toFixed(6),
+            longitude: lon.toFixed(6),
+            marker_icon: icon || "",
+          });
+        }
+
+        function updateActionsLinks(lat, lon) {
+          if (gmapsLink) {
+            gmapsLink.href = "https://www.google.com/maps/search/?api=1&query=" + lat + "," + lon;
+          }
+          if (wazeLink) {
+            wazeLink.href = "https://waze.com/ul?ll=" + lat + "," + lon + "&navigate=yes";
+          }
+        }
+
+        function ensureGmapsLink() {
+          if (gmapsLink || !editBtn) return;
+          var actions = controlsRoot.querySelector("[data-plant-map-actions]");
+          if (!actions) return;
+          var a1 = document.createElement("a");
+          a1.className = "btn small ghost";
+          a1.dataset.plantMapGmaps = "";
+          a1.target = "_blank";
+          a1.rel = "noopener noreferrer";
+          a1.textContent = "Google Maps";
+          actions.insertBefore(a1, editBtn);
+          var a2 = document.createElement("a");
+          a2.className = "btn small ghost";
+          a2.dataset.plantMapWaze = "";
+          a2.target = "_blank";
+          a2.rel = "noopener noreferrer";
+          a2.textContent = "Waze";
+          actions.insertBefore(a2, editBtn);
+          gmapsLink = a1;
+          wazeLink = a2;
+        }
+
+        function onMapClick(e) {
+          if (!placing || !window._plantMap) return;
+          var lat = e.latlng.lat;
+          var lon = e.latlng.lng;
+          if (editBtn) editBtn.disabled = true;
+          if (cancelBtn) cancelBtn.disabled = true;
+          saveLocation(lat, lon, pickedIcon).then(function (data) {
+            if (!data.ok) throw new Error(data.error || "Error");
+            // Update marker con icono
+            if (plantMarker) window._plantMap.removeLayer(plantMarker);
+            plantMarker = L.marker([lat, lon], { icon: makePlantDivIcon(pickedIcon) }).addTo(window._plantMap);
+            var mapEl = document.getElementById("plant-map-preview");
+            if (mapEl) {
+              mapEl.dataset.lat = lat;
+              mapEl.dataset.lon = lon;
+              delete mapEl.dataset.noPlantLocation;
+            }
+            mapWrapper.dataset.plantLocLat = lat.toFixed(6);
+            mapWrapper.dataset.plantLocLon = lon.toFixed(6);
+            mapWrapper.dataset.plantMarkerIcon = pickedIcon;
+            if (mapPreview) mapPreview.classList.remove("map-preview--no-plant-loc");
+            if (titleEl) titleEl.textContent = "Ubicacion en mapa";
+            if (coordEl) {
+              coordEl.textContent = lat.toFixed(5) + ", " + lon.toFixed(5);
+              coordEl.hidden = false;
+            }
+            ensureGmapsLink();
+            updateActionsLinks(lat.toFixed(6), lon.toFixed(6));
+            if (editBtn) {
+              editBtn.textContent = "Cambiar ubicacion";
+              editBtn.hidden = false;
+            }
+            if (cancelBtn) cancelBtn.hidden = true;
+            // Update lat/lon en meta-grid
+            var latLonCells = document.querySelectorAll("[data-plant-edit-fields] .meta-grid > div");
+            latLonCells.forEach(function (div) {
+              var label = div.querySelector(".meta-label");
+              if (label && label.textContent.trim().indexOf("Lat") !== -1) {
+                var valueSpan = div.querySelector("span:not(.meta-label)");
+                if (valueSpan) valueSpan.textContent = lat.toFixed(6) + ", " + lon.toFixed(6);
+              }
+            });
+            setPlacing(false);
+          }).catch(function (err) {
+            alert("Error al guardar ubicación: " + (err && err.message ? err.message : err));
+          }).finally(function () {
+            if (editBtn) editBtn.disabled = false;
+            if (cancelBtn) cancelBtn.disabled = false;
+          });
+        }
+
+        function showLocationButtons(hasLocation) {
+          if (editBtn) {
+            editBtn.hidden = false;
+            editBtn.textContent = hasLocation ? (editBtn.dataset.labelChange || "Cambiar ubicacion") : (editBtn.dataset.labelAdd || "Agregar ubicacion");
+          }
+          if (iconEditBtn) iconEditBtn.hidden = !hasLocation;
+          if (deleteBtn) deleteBtn.hidden = !hasLocation;
+        }
+
+        function hasSavedLocation() {
+          return !!(mapWrapper.dataset.plantLocLat && mapWrapper.dataset.plantLocLon);
+        }
+
+        function setMapActionsEditing(on) {
+          if (actionsEl && actionsEl.hasAttribute("data-plant-map-requires-edit")) {
+            actionsEl.hidden = !on;
+            if (toolbarEl) toolbarEl.hidden = !on;
+          }
+          if (!on) {
+            if (pickerEl) {
+              pickerEl.hidden = true;
+              delete pickerEl.dataset.iconOnly;
+            }
+            setPlacing(false);
+          }
+          showLocationButtons(hasSavedLocation());
+          if (cancelBtn) cancelBtn.hidden = true;
+        }
+
+        function applySavedFields(fields) {
+          if (!fields) return;
+          if (fields.latitude && fields.longitude) {
+            mapWrapper.dataset.plantLocLat = fields.latitude;
+            mapWrapper.dataset.plantLocLon = fields.longitude;
+          } else {
+            mapWrapper.dataset.plantLocLat = "";
+            mapWrapper.dataset.plantLocLon = "";
+          }
+          if (typeof fields.marker_icon !== "undefined") {
+            mapWrapper.dataset.plantMarkerIcon = fields.marker_icon || "";
+          }
+          // Actualizar lat/lon en la grilla de meta
+          var latLonCells = document.querySelectorAll("[data-plant-edit-fields] .meta-grid > div");
+          latLonCells.forEach(function (div) {
+            var label = div.querySelector(".meta-label");
+            if (label && label.textContent.trim().indexOf("Lat") !== -1) {
+              var valueSpan = div.querySelector("span:not(.meta-label)");
+              if (valueSpan) {
+                if (fields.latitude && fields.longitude) {
+                  valueSpan.textContent = fields.latitude + ", " + fields.longitude;
+                } else {
+                  valueSpan.textContent = "-, -";
+                }
+              }
+            }
+          });
+        }
+
+        if (editBtn) editBtn.addEventListener("click", function () { showPicker(); });
+        if (iconEditBtn) {
+          iconEditBtn.addEventListener("click", function () {
+            // Solo cambiar el icono: muestra picker pero al elegir, guarda sin reubicar
+            buildPicker();
+            if (pickerEl) {
+              pickerEl.hidden = false;
+              pickerEl.dataset.iconOnly = "1";
+            }
+            if (editBtn) editBtn.hidden = true;
+            if (iconEditBtn) iconEditBtn.hidden = true;
+            if (deleteBtn) deleteBtn.hidden = true;
+            if (cancelBtn) cancelBtn.hidden = false;
+          });
+        }
+        if (deleteBtn) {
+          deleteBtn.addEventListener("click", function () {
+            if (!confirm("¿Borrar la ubicación de esta planta?")) return;
+            deleteBtn.disabled = true;
+            postUpdate({ latitude: "", longitude: "", marker_icon: "" })
+              .then(function (data) {
+                if (plantMarker && window._plantMap) {
+                  window._plantMap.removeLayer(plantMarker);
+                  plantMarker = null;
+                }
+                var mapEl = document.getElementById("plant-map-preview");
+                if (mapEl) mapEl.dataset.noPlantLocation = "1";
+                if (mapPreview) mapPreview.classList.add("map-preview--no-plant-loc");
+                if (titleEl) titleEl.textContent = "Ubicacion de la finca";
+                if (coordEl) {
+                  coordEl.textContent = "";
+                  coordEl.hidden = true;
+                }
+                if (gmapsLink) { gmapsLink.remove(); gmapsLink = null; }
+                if (wazeLink) { wazeLink.remove(); wazeLink = null; }
+                applySavedFields({ latitude: "", longitude: "", marker_icon: "" });
+                showLocationButtons(false);
+              })
+              .catch(function (err) {
+                alert("Error al borrar ubicación: " + (err && err.message ? err.message : err));
+              })
+              .finally(function () { deleteBtn.disabled = false; });
+          });
+        }
+        if (cancelBtn) cancelBtn.addEventListener("click", function () {
+          if (pickerEl) {
+            pickerEl.hidden = true;
+            delete pickerEl.dataset.iconOnly;
+          }
+          setPlacing(false);
+          showLocationButtons(hasSavedLocation());
+        });
+
+        document.addEventListener("plant:edit-state", function (ev) {
+          setMapActionsEditing(!!(ev.detail && ev.detail.editing));
+        });
+        setMapActionsEditing(false);
+
+        // Bind click on map once it exists
+        function bindMapClick() {
+          if (window._plantMap) {
+            window._plantMap.on("click", onMapClick);
+            return true;
+          }
+          return false;
+        }
+        if (!bindMapClick()) {
+          var bindTries = 0;
+          var bindIv = setInterval(function () {
+            bindTries++;
+            if (bindMapClick() || bindTries > 30) clearInterval(bindIv);
+          }, 100);
+        }
+      }
+    })();
+  </script>
+
+  {% if is_cultivo and can_manage_farms %}
+  <script>
+    // Editor de matas (puntos del cultivo) sobre el mapa del detalle.
+    (function () {
+      var wrap = document.querySelector("[data-plant-points-url]");
+      if (!wrap || !window.L) return;
+      var pointsUrl = wrap.dataset.plantPointsUrl;          // .../puntos/
+      var areaColor = wrap.dataset.plantAreaCurrent || "#4caf50";
+      var btn = document.querySelector("[data-plant-matas-edit]");
+      var dataEl = document.getElementById("plant-matas-data");
+      var areaEl = document.getElementById("plant-area-geojson");
+      var editing = false;
+      var matas = [];        // [{id, lat, lon, is_estimated, marker}]
+      var currentArea = null; // GeoJSON del rectángulo orientado (del servidor)
+      var areaLayer = null;
+      var layer = null;
+      var map = null;
+
+      function csrf() {
+        var m = document.cookie.match(/csrftoken=([^;]+)/);
+        return m ? m[1] : "";
+      }
+
+      function dotIcon(estimated) {
+        var border = estimated ? "1px dashed #fff" : "2px solid #fff";
+        var op = estimated ? 0.6 : 1;
+        return L.divIcon({
+          className: "",
+          html: '<div style="width:12px;height:12px;background:' + areaColor +
+            ";opacity:" + op + ";border:" + border +
+            ';border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,.45);cursor:' +
+            (editing ? "pointer" : "default") + ';"></div>',
+          iconSize: [12, 12],
+          iconAnchor: [6, 6],
+        });
+      }
+
+      function drawArea() {
+        if (areaLayer) { layer.removeLayer(areaLayer); areaLayer = null; }
+        if (!currentArea || !currentArea.type) return;
+        try {
+          areaLayer = L.geoJSON(currentArea, {
+            style: { color: areaColor, weight: 1.5, fillColor: areaColor, fillOpacity: 0.12 },
+          }).addTo(layer);
+        } catch (e) { /* ignore */ }
+      }
+
+      function addMarker(entry) {
+        entry.marker = L.marker([entry.lat, entry.lon], {
+          icon: dotIcon(entry.is_estimated),
+          interactive: editing,
+        }).addTo(layer);
+        entry.marker.on("click", function (e) {
+          if (!editing) return;
+          if (e && e.originalEvent && L.DomEvent) L.DomEvent.stopPropagation(e.originalEvent);
+          removeMata(entry);
+        });
+      }
+
+      function redraw() {
+        if (!layer) return;
+        layer.clearLayers();
+        matas.forEach(addMarker);
+        drawArea();
+      }
+
+      function applyResponse(data) {
+        if (!data || !data.ok) return;
+        if (typeof data.area_color === "string") areaColor = data.area_color;
+        currentArea = data.area_geojson || null;
+        matas = (data.points || []).map(function (p) {
+          return { id: p.id, lat: p.lat, lon: p.lon, is_estimated: p.is_estimated };
+        });
+        redraw();
+      }
+
+      function addMata(lat, lon) {
+        fetch(pointsUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": csrf() },
+          body: JSON.stringify({ lat: lat, lon: lon }),
+        }).then(function (r) { return r.json(); }).then(applyResponse).catch(function () {});
+      }
+
+      function removeMata(entry) {
+        if (!entry.id) return;
+        fetch(pointsUrl + entry.id + "/", {
+          method: "DELETE",
+          headers: { "X-CSRFToken": csrf() },
+        }).then(function (r) { return r.json(); }).then(applyResponse).catch(function () {});
+      }
+
+      function onMapClick(e) {
+        if (!editing) return;
+        addMata(e.latlng.lat, e.latlng.lng);
+      }
+
+      var zoomCtl = null;
+      function setMapInteractive(on) {
+        if (!map) return;
+        if (on) {
+          if (map.dragging) map.dragging.enable();
+          if (map.scrollWheelZoom) map.scrollWheelZoom.enable();
+          if (map.touchZoom) map.touchZoom.enable();
+          if (!zoomCtl) {
+            zoomCtl = L.control.zoom({ position: "topleft" });
+            zoomCtl.addTo(map);
+          }
+        } else {
+          if (map.dragging) map.dragging.disable();
+          if (map.scrollWheelZoom) map.scrollWheelZoom.disable();
+          if (map.touchZoom) map.touchZoom.disable();
+          if (zoomCtl) { map.removeControl(zoomCtl); zoomCtl = null; }
+        }
+      }
+
+      function setEditing(on) {
+        editing = on;
+        if (btn) {
+          btn.textContent = on ? "Listo (matas)" : "Editar matas";
+          btn.classList.toggle("primary", on);
+        }
+        if (map) map.getContainer().style.cursor = on ? "crosshair" : "";
+        setMapInteractive(on);
+        redraw();
+      }
+
+      if (btn) {
+        btn.addEventListener("click", function () { setEditing(!editing); });
+      }
+
+      function init() {
+        if (!window._plantMap) return false;
+        map = window._plantMap;
+        layer = L.layerGroup().addTo(map);
+        try {
+          matas = (JSON.parse(dataEl.textContent) || []).map(function (p) {
+            return { id: p.id, lat: p.lat, lon: p.lon, is_estimated: p.is_estimated };
+          });
+        } catch (e) { matas = []; }
+        try {
+          currentArea = areaEl ? JSON.parse(areaEl.textContent) : null;
+        } catch (e) { currentArea = null; }
+        redraw();
+        map.on("click", onMapClick);
+        return true;
+      }
+      if (!init()) {
+        var tries = 0;
+        var iv = setInterval(function () {
+          tries++;
+          if (init() || tries > 40) clearInterval(iv);
+        }, 100);
+      }
+    })();
+  </script>
+  {% endif %}
+
+  <style>
+    .plant-gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 0.75rem;
+      margin-top: 0.5rem;
+    }
+    .plant-gallery__item {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      text-decoration: none;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1px solid var(--border, #e2e8f0);
+      transition: box-shadow 0.15s;
+    }
+    .plant-gallery__item:hover { box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+    .plant-gallery__item img {
+      width: 100%;
+      aspect-ratio: 1;
+      object-fit: cover;
+      display: block;
+    }
+    .plant-gallery__date { font-size: .72rem; padding: 0.25rem 0.5rem; }
+    .botscora-scan-img {
+      width: 100%;
+      aspect-ratio: 4/3;
+      object-fit: cover;
+      border-radius: 4px;
+      margin-bottom: 0.5rem;
+    }
+    .botscora-result-text {
+      background: var(--surface-2, #f8fafc);
+      border-radius: 4px;
+      padding: 0.5rem;
+      overflow: auto;
+      max-height: 200px;
+    }
+    .botscora-result-text pre {
+      margin: 0;
+      white-space: pre-wrap;
+      font-size: .8rem;
+    }
+    /* --- Care bars (HP-style) --- */
+    .care-bars {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.5rem;
+      margin: 0.75rem 0;
+    }
+    .care-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      position: relative;
+      background: var(--surface-2, #f8fafc);
+      border: 1px solid var(--border, #e2e8f0);
+      border-radius: 8px;
+      padding: 0.5rem 2.15rem 0.5rem 0.75rem;
+      cursor: pointer;
+      font: inherit;
+      text-align: left;
+      transition: transform .1s, box-shadow .1s;
+    }
+    .care-bar:hover { transform: translateY(-1px); box-shadow: 0 2px 6px rgba(0,0,0,.08); }
+    .care-bar__icon {
+      width: 24px;
+      height: 24px;
+      flex: 0 0 24px;
+      object-fit: contain;
+      display: block;
+    }
+    .care-bar__body { flex: 1; display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
+    .care-bar__label { font-size: .75rem; font-weight: 600; opacity: .8; }
+    .care-bar__track {
+      width: 100%;
+      height: 12px;
+      background: #1f2937;
+      border-radius: 6px;
+      overflow: hidden;
+      box-shadow: inset 0 1px 2px rgba(0,0,0,.3);
+      position: relative;
+    }
+    .care-bar__fill {
+      display: block;
+      height: 100%;
+      background: linear-gradient(90deg, #16a34a, #4ade80);
+      transition: width .4s ease, background .3s;
+      box-shadow: 0 0 6px rgba(74,222,128,.5);
+    }
+    .care-bar[data-health-tier="med"] .care-bar__fill {
+      background: linear-gradient(90deg, #ca8a04, #facc15);
+      box-shadow: 0 0 6px rgba(250,204,21,.5);
+    }
+    .care-bar[data-health-tier="low"] .care-bar__fill {
+      background: linear-gradient(90deg, #b91c1c, #ef4444);
+      box-shadow: 0 0 6px rgba(239,68,68,.55);
+      animation: care-pulse 1.4s infinite;
+    }
+    @keyframes care-pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: .55; }
+    }
+    .care-bar--dual .care-bar__body {
+      gap: 0.45rem;
+    }
+    .care-bar__row {
+      display: grid;
+      grid-template-columns: 3rem 1fr auto;
+      align-items: center;
+      gap: 0.6rem;
+    }
+    .care-bar__row .care-bar__label {
+      font-size: .75rem;
+      font-weight: 600;
+      opacity: .8;
+    }
+    .care-bar__row .care-bar__pct {
+      min-width: 3rem;
+    }
+    .care-bar__moon-fill {
+      background: linear-gradient(90deg, #475569, #94a3b8) !important;
+      box-shadow: 0 0 4px rgba(148,163,184,.5) !important;
+      animation: none !important;
+    }
+    .care-bar--custom { position: relative; }
+    .care-bar__actions {
+      display: flex;
+      gap: 0.25rem;
+      margin-left: 0;
+      position: absolute;
+      top: 0.35rem;
+      right: 0.35rem;
+      z-index: 2;
+    }
+    .care-bar__actions[hidden] { display: none; }
+    .care-bar.is-hidden-metric { opacity: 0.45; }
+    .care-bar--add {
+      border: 2px dashed rgba(var(--leaf-rgb), 0.4);
+      background: rgba(var(--leaf-rgb), 0.05);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.15rem;
+      cursor: pointer;
+      min-height: 100%;
+      padding-right: 0.75rem;
+    }
+    .care-bar--add[hidden] { display: none; }
+    .care-bar--add:hover {
+      border-color: rgba(var(--leaf-rgb), 0.7);
+      background: rgba(var(--leaf-rgb), 0.1);
+    }
+    .care-bar__add-glyph {
+      font-size: 1.9rem;
+      line-height: 1;
+      color: rgba(var(--leaf-rgb), 0.7);
+      font-weight: 300;
+    }
+    .care-bar__add-label {
+      font-size: 0.7rem;
+      font-weight: 600;
+      opacity: 0.75;
+    }
+    .care-bar__action {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 1px solid rgba(var(--leaf-rgb),0.25);
+      background: var(--surface, #fff);
+      color: var(--text, #1f2933);
+      font-size: 0.85rem;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .care-bar__action--remove {
+      border: 0;
+      background: transparent;
+      color: var(--stone, #64748b);
+      font-size: 1.2rem;
+      font-weight: 700;
+    }
+    .care-bar__action:hover {
+      background: rgba(var(--leaf-rgb),0.08);
+    }
+    .care-bar__action--danger:hover {
+      background: rgba(184, 71, 59, 0.12);
+      border-color: rgba(184, 71, 59, 0.4);
+      color: #b8473b;
+    }
+
+    .care-metric-picker {
+      margin: 0.75rem 0 0;
+      padding: 0.9rem 1rem;
+      background: var(--surface-2, #f8fafc);
+      border: 1px solid rgba(var(--leaf-rgb),0.18);
+      border-radius: 14px;
+    }
+    .care-metric-picker[hidden] { display: none; }
+    .care-metric-picker__head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.6rem;
+    }
+    .care-metric-picker__grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+      gap: 0.5rem;
+    }
+    .care-metric-option {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 0.3rem;
+      padding: 0.6rem 0.4rem;
+      background: var(--surface, #fff);
+      border: 1px solid rgba(var(--leaf-rgb),0.12);
+      border-radius: 10px;
+      cursor: pointer;
+      font: inherit;
+      font-size: 0.75rem;
+      color: inherit;
+      transition: transform 0.1s, box-shadow 0.1s, border-color 0.1s;
+      text-align: center;
+    }
+    .care-metric-option img {
+      width: 36px;
+      height: 36px;
+      object-fit: contain;
+    }
+    .care-metric-option:hover:not(.is-disabled) {
+      transform: translateY(-1px);
+      border-color: rgba(var(--leaf-rgb),0.4);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    }
+    .care-metric-option.is-disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .care-metric-option__badge {
+      font-size: 0.65rem;
+      background: rgba(var(--leaf-rgb),0.12);
+      padding: 0.1rem 0.4rem;
+      border-radius: 999px;
+    }
+
+    .care-bar__pct {
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+      font-size: .8rem;
+      min-width: 2.6rem;
+      text-align: right;
+    }
+    /* --- Care modal --- */
+    .care-card { max-width: 520px; }
+    .care-modal-body { display: flex; flex-direction: column; gap: 1rem; }
+    .care-status {
+      background: var(--surface-2, #f8fafc);
+      border-radius: 6px;
+      padding: 0.75rem;
+      font-size: .9rem;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: .75rem;
+      align-items: start;
+    }
+    .care-status__body { min-width: 0; }
+    .care-status__tools {
+      display: flex;
+      justify-content: flex-end;
+      align-items: flex-start;
+      min-width: 7rem;
+    }
+    .care-status p { margin: .15rem 0; }
+    .care-status .muted { font-size: .8rem; }
+    .care-status__freq {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: .35rem;
+    }
+    .care-inline-field {
+      display: inline-flex;
+      align-items: center;
+      gap: .35rem;
+    }
+    .care-inline-field[hidden] { display: none; }
+    .care-inline-field input {
+      width: 5.5rem;
+      padding: .3rem .45rem;
+      border: 1px solid var(--border, #e2e8f0);
+      border-radius: 6px;
+      font: inherit;
+    }
+    @media (max-width: 560px) {
+      .care-status {
+        grid-template-columns: 1fr;
+      }
+      .care-status__tools {
+        justify-content: flex-start;
+        min-width: 0;
+      }
+    }
+    .care-history h3, .care-actions h3, .care-fertilizer-panel h3 {
+      margin: 0 0 .35rem 0;
+      font-size: .85rem;
+      text-transform: uppercase;
+      letter-spacing: .03em;
+      opacity: .7;
+    }
+    .care-history__list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      max-height: 200px;
+      overflow-y: auto;
+      border: 1px solid var(--border, #e2e8f0);
+      border-radius: 6px;
+    }
+    .care-history__list li {
+      padding: .4rem .6rem;
+      border-bottom: 1px solid var(--border, #e2e8f0);
+      font-size: .82rem;
+      display: flex;
+      flex-direction: column;
+      gap: .15rem;
+    }
+    .care-history__list li:last-child { border-bottom: 0; }
+    .care-history__list li .care-history__head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+    .care-history__type {
+      font-weight: 600;
+      text-transform: capitalize;
+    }
+    .care-action-buttons { display: flex; gap: .4rem; flex-wrap: wrap; }
+    .care-note {
+      width: 100%;
+      margin-top: .4rem;
+      border-radius: 4px;
+      border: 1px solid var(--border, #e2e8f0);
+      padding: .4rem;
+      font: inherit;
+      resize: vertical;
+    }
+    .care-fertilizer-panel {
+      margin-top: .5rem;
+      padding-top: .75rem;
+      border-top: 1px dashed var(--border, #e2e8f0);
+    }
+    .care-freq {
+      display: flex;
+      gap: .5rem;
+      align-items: center;
+      margin-bottom: .5rem;
+      font-size: .85rem;
+    }
+    .care-freq input {
+      width: 5rem;
+      padding: .3rem .4rem;
+      border: 1px solid var(--border, #e2e8f0);
+      border-radius: 4px;
+    }
+    .care-ai-result {
+      margin-top: .5rem;
+      background: var(--surface-2, #f8fafc);
+      padding: .5rem;
+      border-radius: 4px;
+    }
+    .care-ai-result pre {
+      white-space: pre-wrap;
+      margin: 0;
+      font-size: .8rem;
+    }
+  </style>
+{% endblock %}

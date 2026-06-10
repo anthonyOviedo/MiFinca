@@ -4,6 +4,10 @@ function initMonthSelection() {
     return;
   }
 
+  if (window.matchMedia && window.matchMedia("(max-width: 900px)").matches) {
+    return;
+  }
+
   let isSelecting = false;
   const selectedDates = new Set();
 

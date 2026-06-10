@@ -11,52 +11,66 @@
 {% endblock %}
 
 {% block content %}
-  <section class="page-head">
-    <div>
-      <h1>Administracion de fincas</h1>
-      <p>Registra ubicaciones, tamanos y pendientes clave de cada finca.</p>
-    </div>
-    <div class="page-actions">
-      {% if show_org_filter %}
-        <form class="filter-form" method="get">
-          <label class="meta-label" for="org-filter">Organizacion</label>
-          <div class="field-row">
-            <select id="org-filter" name="org" onchange="this.form.submit()">
-              <option value="">Todas</option>
-              {% for org in organization_options %}
-                <option value="{{ org.id }}" {% if selected_org_id == org.id|stringformat:"s" %}selected{% endif %}>
-                  {{ org.name }}
-                </option>
-              {% endfor %}
-            </select>
-            <noscript>
-              <button class="btn small ghost" type="submit">Filtrar</button>
-            </noscript>
-          </div>
-        </form>
-      {% endif %}
-      {% if can_manage_farms %}
-        <a class="btn primary" href="{% url 'farm_create' %}">Nueva finca</a>
-      {% endif %}
-      <div class="view-toggle" data-farm-view>
-        <button class="view-option" type="button" data-view="cards" aria-pressed="true">
-          Tarjetas
-        </button>
-        <button class="view-option" type="button" data-view="list" aria-pressed="false">
-          Lista
-        </button>
+  <section class="farm-hero">
+    <div class="farm-hero__workspace">
+      <div class="farm-hero__intro">
+        <h1>Administracion de fincas</h1>
+        <p>Registra ubicaciones, tamanos y pendientes clave de cada finca.</p>
+        <div class="farm-hero__meta">
+          <span class="pill pill--soft">{{ farms|length }} fincas visibles</span>
+          {% if show_org_filter %}
+            <span class="pill pill--ghost">Filtro por organizacion</span>
+          {% endif %}
+        </div>
       </div>
-    </div>
+
+	      <div class="farm-toolbar">
+	        {% if show_org_filter %}
+	          <form class="farm-toolbar__filter" method="get">
+            <label class="meta-label" for="org-filter">Organizacion</label>
+            <div class="field-row">
+              <select id="org-filter" name="org" onchange="this.form.submit()">
+                <option value="">Todas</option>
+                {% for org in organization_options %}
+                  <option value="{{ org.id }}" {% if selected_org_id == org.id|stringformat:"s" %}selected{% endif %}>
+                    {{ org.name }}
+                  </option>
+                {% endfor %}
+              </select>
+              <noscript>
+                <button class="btn small ghost" type="submit">Filtrar</button>
+              </noscript>
+            </div>
+          </form>
+        {% endif %}
+
+	        <aside
+	          id="farm-map-summary"
+	          class="farm-map-plugin farm-map-plugin--sidebar"
+	          hidden
+	          aria-live="polite"
+	        ></aside>
+	      </div>
+	    </div>
+
+    <section class="panel farm-map-panel farm-map-panel--hero">
+      <div class="section-head">
+        <h2>Mapa de fincas</h2>
+      </div>
+      <div id="farms-map" class="farms-map farms-map--hero"></div>
+      {{ farms_map|json_script:"farms-map-data" }}
+    </section>
   </section>
 
-  <section class="panel farm-map-panel">
-    <div class="section-head">
-      <h2>Mapa de fincas</h2>
-      <span class="pill">{{ farms|length }}</span>
+  <div class="farm-list-actions">
+    {% if can_manage_farms %}
+      <a class="btn primary farm-toolbar__create" href="{% url 'farm_create' %}">Nueva finca</a>
+    {% endif %}
+    <div class="view-toggle farm-view-toggle" data-farm-view>
+      <button class="view-option" type="button" data-view="cards" aria-pressed="true">Tarjetas</button>
+      <button class="view-option" type="button" data-view="list" aria-pressed="false">Lista</button>
     </div>
-    <div id="farms-map" class="farms-map" style="height: 360px;"></div>
-    {{ farms_map|json_script:"farms-map-data" }}
-  </section>
+  </div>
 
   <section class="card-grid farm-cards" data-farm-cards data-view="cards">
     {% for farm in farms %}
@@ -66,7 +80,7 @@
         data-href="{% url 'farm_detail' farm.id %}"
       >
         <div class="card-top">
-          <h2>{{ farm.name }}</h2>
+          <h2 title="{{ farm.name }}">{{ farm.name }}</h2>
           <div class="card-top-actions">
             <span class="badge {% if farm.pending_count > 10 %}badge--danger{% elif farm.pending_count >= 5 %}badge--warn{% endif %}">
               {{ farm.pending_count }}
@@ -103,9 +117,9 @@
                       <button type="submit">Actualizar clima</button>
                     </form>
                   {% endif %}
-                  <form method="post" action="{% url 'farm_delete' farm.id %}">
+                  <form method="post" action="{% url 'farm_delete' farm.id %}" data-confirm="Eliminar finca?">
                     {% csrf_token %}
-                    <button class="danger" type="submit" onclick="return confirm('Eliminar finca?');">
+                    <button class="danger" type="submit">
                       Eliminar
                     </button>
                   </form>
@@ -171,6 +185,104 @@
         <p>Comienza agregando tu primera finca.</p>
       </div>
     {% endfor %}
+  </section>
+
+  <section class="farm-list-table-wrap" data-farm-list-table hidden>
+    {% if farms %}
+      <table class="data-table farm-list-table">
+        <colgroup>
+          <col class="farm-list-table__health">
+          <col class="farm-list-table__name">
+          <col class="farm-list-table__location">
+          <col class="farm-list-table__size">
+          <col class="farm-list-table__plants">
+          <col class="farm-list-table__pending">
+          <col class="farm-list-table__actions">
+        </colgroup>
+        <thead>
+          <tr>
+            <th>Salud</th>
+            <th>Finca</th>
+            <th>Ubicación</th>
+            <th>Tamaño</th>
+            <th>Plantas</th>
+            <th>Pend.</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for farm in farms %}
+            <tr class="farm-list-row is-clickable" data-href="{% url 'farm_detail' farm.id %}">
+              <td data-label="Salud">
+                <span class="farm-health" title="{{ farm.health_label }}" aria-label="Salud {{ farm.health_label }}">
+                  <span class="farm-health__dot farm-health__dot--{{ farm.health_level }}" aria-hidden="true"></span>
+                  <span class="farm-health__label">{{ farm.health_label }}</span>
+                </span>
+              </td>
+              <td data-label="Finca">
+                <div class="farm-list-row__name">
+                  <strong>{{ farm.name }}</strong>
+                  {% if farm.description %}
+                    <span class="muted">{{ farm.description|truncatewords:8 }}</span>
+                  {% endif %}
+                </div>
+              </td>
+              <td data-label="Ubicación">{{ farm.location }}</td>
+              <td data-label="Tamaño">{{ farm.size_display_m2 }}</td>
+              <td data-label="Plantas">{{ farm.plants_count }}</td>
+              <td data-label="Pend.">
+                <span class="badge {% if farm.pending_count > 10 %}badge--danger{% elif farm.pending_count >= 5 %}badge--warn{% endif %}">
+                  {{ farm.pending_count }}
+                </span>
+              </td>
+              <td class="row-actions-cell">
+                {% if can_manage_farms %}
+                  <div class="row-actions farm-list-row__actions">
+                    <details class="action-menu">
+                      <summary class="action-toggle" aria-label="Opciones de finca">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          <circle cx="12" cy="5" r="2"></circle>
+                          <circle cx="12" cy="12" r="2"></circle>
+                          <circle cx="12" cy="19" r="2"></circle>
+                        </svg>
+                      </summary>
+                      <div class="action-list">
+                        <a href="{% url 'farm_detail' farm.id %}">Detalle</a>
+                        {% if is_super_admin %}
+                          <form method="post" action="{% url 'farm_move' farm.id %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            <select id="move-org-table-{{ farm.id }}" name="organization" required>
+                              <option value="">Selecciona</option>
+                              {% for org in organization_options %}
+                                <option value="{{ org.id }}" {% if farm.organization_id == org.id %}selected{% endif %}>
+                                  {{ org.name }}
+                                </option>
+                              {% endfor %}
+                            </select>
+                            <button class="btn small ghost" type="submit">Mover</button>
+                          </form>
+                        {% endif %}
+                        {% if farm.latitude != None and farm.longitude != None %}
+                          <form method="post" action="{% url 'farm_refresh' farm.id %}">
+                            {% csrf_token %}
+                            <button type="submit">Actualizar clima</button>
+                          </form>
+                        {% endif %}
+                        <form method="post" action="{% url 'farm_delete' farm.id %}" data-confirm="Eliminar finca?">
+                          {% csrf_token %}
+                          <button class="danger" type="submit">Eliminar</button>
+                        </form>
+                      </div>
+                    </details>
+                  </div>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
   </section>
   <script
     src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"

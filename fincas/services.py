@@ -1,9 +1,12 @@
 import json
+import logging
 from decimal import Decimal
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from django.utils import timezone
+
+logger = logging.getLogger(__name__)
 
 
 def _fetch_json(url: str) -> dict:
@@ -64,11 +67,13 @@ def update_farm_geodata(farm) -> None:
     try:
         elevation = fetch_elevation(farm.latitude, farm.longitude)
     except Exception:
+        logger.warning("update_farm_geodata: elevation fetch failed for farm %s", farm.pk, exc_info=True)
         elevation = None
 
     try:
         weather = fetch_weather(farm.latitude, farm.longitude)
     except Exception:
+        logger.warning("update_farm_geodata: weather fetch failed for farm %s", farm.pk, exc_info=True)
         weather = {}
 
     update_fields = []

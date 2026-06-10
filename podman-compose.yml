@@ -1,0 +1,14 @@
+services:
+  web:
+    image: localhost/mifinca:localatest
+    container_name: mifinca_web_1
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      SQLITE_PATH: /data/db.sqlite3
+    volumes:
+      - ./db.sqlite3:/data/db.sqlite3:Z
+      - ./media:/app/media:Z
+    restart: unless-stopped

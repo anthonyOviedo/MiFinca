@@ -73,10 +73,16 @@ function initMapPicker() {
   const startLat = hasCoords ? latValue : 9.7489;
   const startLon = hasCoords ? lonValue : -83.7534;
   const maxZoom = 19;
-  const autoZoom = maxZoom - 2;
+  const autoZoom = maxZoom - 1;
   const startZoom = hasCoords ? autoZoom : 7;
 
-  const map = L.map(mapContainer).setView([startLat, startLon], startZoom);
+  const map = L.map(mapContainer, {
+    zoomControl: false,
+    maxZoom,
+  }).setView([startLat, startLon], startZoom);
+  if (window.bindLeafletStickyClearance) {
+    window.bindLeafletStickyClearance(map);
+  }
   const streetLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom,
     attribution: "&copy; OpenStreetMap contributors",
@@ -90,13 +96,15 @@ function initMapPicker() {
   );
 
   satelliteLayer.addTo(map);
+  L.control.zoom({ position: "bottomleft" }).addTo(map);
   L.control
     .layers(
       {
         Calles: streetLayer,
         Satelital: satelliteLayer,
       },
-      {}
+      {},
+      { position: "bottomright" }
     )
     .addTo(map);
 
@@ -237,7 +245,7 @@ function initMapPicker() {
     const drawHandler = new L.Draw.Polygon(map, {
       allowIntersection: false,
       showArea: false,
-      shapeOptions: { color: "#d27a4f", fillColor: "#d27a4f", fillOpacity: 0.25 },
+      shapeOptions: { color: "#9ccc3c", fillColor: "#9ccc3c", fillOpacity: 0.25 },
     });
 
     if (drawButton) {
@@ -262,7 +270,7 @@ function initMapPicker() {
       try {
         const geometry = JSON.parse(polygonInput.value);
         const layer = L.geoJSON(geometry, {
-          style: { color: "#d27a4f", fillColor: "#d27a4f", fillOpacity: 0.25 },
+          style: { color: "#9ccc3c", fillColor: "#9ccc3c", fillOpacity: 0.25 },
         });
         layer.eachLayer((child) => {
           drawnItems.addLayer(child);
@@ -277,6 +285,11 @@ function initMapPicker() {
   } else {
     updateAreaLabel(0);
   }
+
+  // Expose the map instance so other features (e.g. aerial_map.js) can attach
+  // overlays without re-initialising Leaflet.
+  window.miFincaFarmMap = map;
+  document.dispatchEvent(new CustomEvent("mifinca:farm-map-ready", { detail: { map } }));
 }
 
 document.addEventListener("DOMContentLoaded", initMapPicker);

@@ -1,7 +1,8 @@
 function initFarmListView() {
   const toggle = document.querySelector("[data-farm-view]");
   const cards = document.querySelector("[data-farm-cards]");
-  if (!toggle || !cards) {
+  const table = document.querySelector("[data-farm-list-table]");
+  if (!toggle || !cards || !table) {
     return;
   }
 
@@ -11,7 +12,8 @@ function initFarmListView() {
   function setView(view) {
     const mode = view === "list" ? "list" : "cards";
     cards.dataset.view = mode;
-    cards.classList.toggle("is-list", mode === "list");
+    cards.hidden = mode !== "cards";
+    table.hidden = mode !== "list";
     buttons.forEach((button) => {
       const isActive = button.dataset.view === mode;
       button.classList.toggle("is-active", isActive);

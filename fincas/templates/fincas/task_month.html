@@ -5,69 +5,158 @@
   <section class="page-head">
     <div>
       <h1>Pendientes</h1>
-      <p>{{ month_start|date:"F Y" }}</p>
-    </div>
-    <div class="page-actions">
-      <div class="week-nav">
-        <a class="btn ghost" href="?month={{ month_offset|add:'-1' }}">Mes anterior</a>
-        <a class="btn ghost" href="?month=0">Mes actual</a>
-        <a class="btn ghost" href="?month={{ month_offset|add:'1' }}">Mes siguiente</a>
-      </div>
+      <p>{{ month_task_total }} tarea{{ month_task_total|pluralize }} programada{{ month_task_total|pluralize }} en {{ month_start|date:"F Y" }}.</p>
     </div>
   </section>
 
-  <nav class="tab-bar">
-    <a class="tab-link {% if active_tab == 'week' %}is-active{% endif %}" href="{% url 'task_week' %}">Semanal</a>
-    <a class="tab-link {% if active_tab == 'month' %}is-active{% endif %}" href="{% url 'task_month' %}">Mensual</a>
-    <a class="tab-link {% if active_tab == 'list' %}is-active{% endif %}" href="{% url 'task_list' %}">Lista</a>
-  </nav>
+  <section class="task-month-shell">
+    <nav class="calendar-mode-bar" aria-label="Vistas de pendientes">
+      <a class="calendar-mode-link is-active" href="{% url 'task_month' %}">Mensual</a>
+      <a class="calendar-mode-link" href="{% url 'task_week' %}">Semanal</a>
+      <a class="calendar-mode-link" href="{% url 'task_list' %}">Lista</a>
+    </nav>
 
-  <section class="month-grid" data-month-grid>
-    <div class="month-header">
-      {% for label in weekday_labels %}
-        <div>{{ label }}</div>
-      {% endfor %}
+    <div class="task-month-toolbar">
+      <a class="task-month-nav-btn" href="?month={{ month_offset|add:'-1' }}" aria-label="Mes anterior">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </a>
+      <div class="task-month-heading">
+        <p class="task-month-kicker">Calendario de tareas</p>
+        <h2 class="task-month-title">{{ month_start|date:"F Y" }}</h2>
+      </div>
+      <a class="task-month-nav-btn" href="?month={{ month_offset|add:'1' }}" aria-label="Mes siguiente">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </a>
     </div>
-    {% for week in weeks %}
-      <div class="month-row">
-        {% for day in week %}
-          <div
-            class="month-cell {% if not day.in_month %}is-outside{% endif %}"
-            data-scheduled-date="{{ day.date|date:'Y-m-d' }}"
-          >
-            <div class="month-cell-head">
-              <span class="month-day">{{ day.date|date:"j" }}</span>
-              {% if day.tasks %}
-                <span class="pill">{{ day.tasks|length }}</span>
-              {% endif %}
-            </div>
-            <div class="month-cell-body">
-              {% for task in day.tasks|slice:":2" %}
-                <div
-                  class="month-task task-item"
-                  data-task-id="{{ task.id }}"
-                  data-task-title="{{ task.title }}"
-                  data-task-description="{{ task.description|default:'Sin descripcion' }}"
-                  data-task-status="{{ task.status|default:'-' }}"
-                  data-task-farm="{{ task.farm|default:'-' }}"
-                  data-task-assigned="{{ task.assigned_to|default:'-' }}"
-                  data-task-created="{{ task.created_at|date:'d/m/Y' }}"
-                  data-task-due="{{ task.due_date|date:'d/m/Y'|default:'-' }}"
-                  data-task-scheduled="{{ task.scheduled_date|date:'d/m/Y'|default:'-' }}"
-                >
-                  {{ task.title }}
+
+    <section class="task-month-desktop month-grid" data-month-grid>
+      <div class="month-header">
+        {% for label in weekday_labels %}
+          <div>{{ label }}</div>
+        {% endfor %}
+      </div>
+      {% for week in weeks %}
+        <div class="month-row">
+          {% for day in week %}
+            <article
+              class="month-cell {% if not day.in_month %}is-outside{% endif %} {% if day.is_today %}is-today{% endif %}"
+              data-scheduled-date="{{ day.date|date:'Y-m-d' }}"
+            >
+              <div class="month-cell-head">
+                <span class="month-day">
+                  {% if day.date.day == 1 or not day.in_month %}
+                    {{ day.date|date:"M j" }}
+                  {% else %}
+                    {{ day.date|date:"j" }}
+                  {% endif %}
+                </span>
+                <div class="month-cell-actions">
+                  {% if day.task_count %}
+                    <span class="month-count">{{ day.task_count }}</span>
+                  {% endif %}
+                  {% if can_manage_tasks and day.in_month %}
+                    <a
+                      class="month-add task-create-trigger"
+                      href="{% url 'task_create' %}?scheduled_date={{ day.date|date:'Y-m-d' }}"
+                      data-scheduled-date="{{ day.date|date:'Y-m-d' }}"
+                      aria-label="Nueva tarea para {{ day.date|date:'d/m/Y' }}"
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                      </svg>
+                    </a>
+                  {% endif %}
                 </div>
-              {% endfor %}
-              {% if day.tasks|length > 2 %}
-                <span class="muted">+{{ day.tasks|length|add:"-2" }} mas</span>
-              {% elif not day.tasks %}
-                <span class="muted">Sin tareas</span>
+              </div>
+              <div class="month-cell-body">
+                {% for task in day.tasks|slice:":3" %}
+                  <div
+                    class="month-task task-item"
+                    data-task-id="{{ task.id }}"
+                    data-task-title="{{ task.title }}"
+                    data-task-description="{{ task.description|default:'Sin descripcion' }}"
+                    data-task-status="{{ task.status|default:'-' }}"
+                    data-task-farm="{{ task.farm|default:'-' }}"
+                    data-task-assigned="{{ task.assigned_to|default:'-' }}"
+                    data-task-created="{{ task.created_at|date:'d/m/Y' }}"
+                    data-task-due="{{ task.due_date|date:'d/m/Y'|default:'-' }}"
+                    data-task-scheduled="{{ task.scheduled_date|date:'d/m/Y'|default:'-' }}"
+                  >
+                    <span class="month-task-title">{{ task.title }}</span>
+                  </div>
+                {% endfor %}
+                {% if day.task_count > 3 %}
+                  <span class="month-more">+{{ day.task_count|add:"-3" }} mas</span>
+                {% elif not day.task_count %}
+                  <span class="month-empty">Libre</span>
+                {% endif %}
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      {% endfor %}
+    </section>
+
+    <section class="month-agenda" aria-label="Agenda mensual">
+      {% for day in month_days %}
+        <article class="month-agenda-day {% if day.is_today %}is-today{% endif %} {% if not day.task_count %}is-empty{% endif %}">
+          <div class="month-agenda-head">
+            <div>
+              <p class="month-agenda-weekday">{{ day.date|date:"l" }}</p>
+              <h3>{{ day.date|date:"j \d\e F" }}</h3>
+            </div>
+            <div class="month-agenda-actions">
+              {% if day.task_count %}
+                <span class="month-count">{{ day.task_count }}</span>
+              {% endif %}
+              {% if can_manage_tasks %}
+                <a
+                  class="icon-btn task-create-trigger month-agenda-add"
+                  href="{% url 'task_create' %}?scheduled_date={{ day.date|date:'Y-m-d' }}"
+                  data-scheduled-date="{{ day.date|date:'Y-m-d' }}"
+                  title="Nueva tarea"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                  </svg>
+                </a>
               {% endif %}
             </div>
           </div>
-        {% endfor %}
-      </div>
-    {% endfor %}
+          <div class="month-agenda-tasks">
+            {% for task in day.tasks %}
+              <div
+                class="month-agenda-task task-item"
+                data-task-id="{{ task.id }}"
+                data-task-title="{{ task.title }}"
+                data-task-description="{{ task.description|default:'Sin descripcion' }}"
+                data-task-status="{{ task.status|default:'-' }}"
+                data-task-farm="{{ task.farm|default:'-' }}"
+                data-task-assigned="{{ task.assigned_to|default:'-' }}"
+                data-task-created="{{ task.created_at|date:'d/m/Y' }}"
+                data-task-due="{{ task.due_date|date:'d/m/Y'|default:'-' }}"
+                data-task-scheduled="{{ task.scheduled_date|date:'d/m/Y'|default:'-' }}"
+              >
+                <div class="month-agenda-task-top">
+                  <strong>{{ task.title }}</strong>
+                  <span class="month-agenda-status">{{ task.status|default:"-" }}</span>
+                </div>
+                <div class="month-agenda-meta">
+                  <span>{{ task.farm|default:"-" }}</span>
+                  <span>{{ task.assigned_to|default:"-" }}</span>
+                </div>
+              </div>
+            {% empty %}
+              <div class="month-agenda-empty">Sin tareas programadas.</div>
+            {% endfor %}
+          </div>
+        </article>
+      {% endfor %}
+    </section>
   </section>
   <script src="{% static 'fincas/task_month_select.js' %}" defer></script>
 {% endblock %}

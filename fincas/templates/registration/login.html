@@ -4,29 +4,57 @@
   <section class="auth-card">
     <div class="auth-header">
       <h1>MiFinca</h1>
-      <p>Ingresa para administrar fincas y tareas de cosecha.</p>
+      <p>Ingresa con tu usuario y contraseña, o usa SSO.</p>
     </div>
-    <form method="post" class="form-card">
+    <form method="post" class="form-card auth-login-form">
       {% csrf_token %}
+      {% if next %}
+        <input type="hidden" name="next" value="{{ next }}">
+      {% endif %}
       <div class="form-grid">
         <div class="field">
           {{ form.username.label_tag }}
           {{ form.username }}
+          {{ form.username.errors }}
         </div>
         <div class="field">
           {{ form.password.label_tag }}
-          {{ form.password }}
+          <div class="password-field">
+            {{ form.password }}
+            <button
+              class="password-toggle"
+              type="button"
+              data-password-toggle
+              data-target="id_password"
+              aria-label="Mostrar contraseña"
+              aria-pressed="false"
+            >
+              Mostrar
+            </button>
+          </div>
+          {{ form.password.errors }}
         </div>
       </div>
-      {% if form.errors %}
-        <div class="form-errors">Usuario o clave incorrecta.</div>
-      {% endif %}
+      {{ form.non_field_errors }}
       <div class="form-actions">
-        <button class="btn primary" type="submit">Ingresar</button>
+        <button class="btn primary" type="submit">Entrar</button>
       </div>
     </form>
-    <div class="auth-footer">
-      <span>Usuarios demo: admin, minor, esteban, oneida, juan</span>
+    <div class="form-actions auth-login-secondary">
+      <a class="btn ghost" href="{{ oidc_login_url }}">Continuar con SSO</a>
     </div>
   </section>
+  <script>
+    document.querySelectorAll('[data-password-toggle]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const input = document.getElementById(button.dataset.target)
+        if (!input) return
+        const showing = input.type === 'text'
+        input.type = showing ? 'password' : 'text'
+        button.textContent = showing ? 'Mostrar' : 'Ocultar'
+        button.setAttribute('aria-label', showing ? 'Mostrar contraseña' : 'Ocultar contraseña')
+        button.setAttribute('aria-pressed', showing ? 'false' : 'true')
+      })
+    })
+  </script>
 {% endblock %}

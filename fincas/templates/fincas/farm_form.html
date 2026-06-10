@@ -16,55 +16,89 @@
 {% endblock %}
 
 {% block content %}
-  <section class="page-head">
-    <div>
-      <h1>{{ title }}</h1>
-      <p>Completa los datos principales de la finca.</p>
-    </div>
-    <a class="btn ghost" href="{% url 'farm_list' %}">Volver</a>
-  </section>
-
   <form method="post" class="form-card">
     {% csrf_token %}
     {{ form.non_field_errors }}
-    <div class="form-grid">
-      <div class="field">
-        {{ form.name.label_tag }}
-        {{ form.name }}
-        {{ form.name.errors }}
-      </div>
-      <div class="field">
-        {{ form.location.label_tag }}
-        {{ form.location }}
-        {{ form.location.errors }}
-      </div>
-      {% if form.organization %}
-        <div class="field">
-          {{ form.organization.label_tag }}
-          {{ form.organization }}
-          {{ form.organization.errors }}
+
+    <div class="farm-2col">
+
+      {# ── Left: fields ── #}
+      <div class="farm-2col__info">
+        <div class="form-grid">
+          <div class="field">
+            {{ form.name.label_tag }}
+            {{ form.name }}
+            {{ form.name.errors }}
+          </div>
+          <div class="field">
+            {{ form.location.label_tag }}
+            {{ form.location }}
+            {{ form.location.errors }}
+          </div>
+          {% if form.organization %}
+            <div class="field">
+              {{ form.organization.label_tag }}
+              {{ form.organization }}
+              {{ form.organization.errors }}
+            </div>
+          {% endif %}
+          <div hidden aria-hidden="true">
+            {{ form.latitude }}
+            {{ form.longitude }}
+          </div>
+          {% if form.latitude.errors or form.longitude.errors %}
+            <div class="field field--full">
+              {{ form.latitude.errors }}
+              {{ form.longitude.errors }}
+            </div>
+          {% endif %}
+          <div class="field">
+            {{ form.size.label_tag }}
+            {{ form.size }}
+            <div class="field-help">{{ form.size.help_text }}</div>
+            {{ form.size.errors }}
+          </div>
+          <div class="field">
+            {{ form.elevation.label_tag }}
+            {{ form.elevation }}
+            <div class="field-help">{{ form.elevation.help_text }}</div>
+            {{ form.elevation.errors }}
+          </div>
+          <div class="field">
+            {{ form.plant_count.label_tag }}
+            {{ form.plant_count }}
+            {{ form.plant_count.errors }}
+          </div>
+          <div class="field field--full">
+            {{ form.description.label_tag }}
+            {{ form.description }}
+            {{ form.description.errors }}
+          </div>
+          <div class="field field--full">
+            {{ form.harvesters.label_tag }}
+            <div class="harvester-picker">
+              {{ form.harvesters }}
+            </div>
+            <div class="field-help">Marca las personas que cosechan en esta finca. Aparecerán en el registro de cosechas.</div>
+            {{ form.harvesters.errors }}
+          </div>
         </div>
-      {% endif %}
-      <div class="field">
-        {{ form.latitude.label_tag }}
-        <div class="field-row">
-          {{ form.latitude }}
-          <button class="btn small ghost" type="button" id="geo-button">Usar ubicacion</button>
+
+        <div class="form-actions">
+          <button class="btn primary" type="submit">Guardar finca</button>
+          <a class="btn ghost" href="{% url 'farm_list' %}">Cancelar</a>
         </div>
-        <div class="field-help">{{ form.latitude.help_text }}</div>
-        {{ form.latitude.errors }}
       </div>
-      <div class="field">
-        {{ form.longitude.label_tag }}
-        {{ form.longitude }}
-        <div class="field-help">{{ form.longitude.help_text }}</div>
-        {{ form.longitude.errors }}
-      </div>
-      <div class="field field--full">
+
+      {# ── Right: map ── #}
+      <div class="farm-2col__map">
         <label>Mapa</label>
         <div class="map-tools">
-          <button class="btn small primary" type="button" id="map-draw">Dibujar figura</button>
-          <button class="btn small ghost" type="button" id="map-clear">Eliminar figura</button>
+          <button class="btn small primary map-tools__button" type="button" id="map-draw">Dibujar figura</button>
+          <button class="btn small ghost map-tools__button" type="button" id="map-clear">Eliminar figura</button>
+          {% if farm %}
+            <button class="btn small ghost map-tools__button" type="button" id="aerial-open">Mapa aéreo</button>
+          {% endif %}
           <span class="map-tools-note">Usa el lapiz para definir el tamano.</span>
         </div>
         <div id="farm-map" class="map-box"></div>
@@ -72,39 +106,10 @@
         <div class="field-help" id="map-area">Area calculada: -</div>
         {{ form.polygon_json }}
       </div>
-      <div class="field">
-        {{ form.size.label_tag }}
-        {{ form.size }}
-        <div class="field-help">{{ form.size.help_text }}</div>
-        {{ form.size.errors }}
-      </div>
-      <div class="field">
-        {{ form.elevation.label_tag }}
-        {{ form.elevation }}
-        <div class="field-help">{{ form.elevation.help_text }}</div>
-        {{ form.elevation.errors }}
-      </div>
-      <div class="field">
-        {{ form.plant_count.label_tag }}
-        {{ form.plant_count }}
-        {{ form.plant_count.errors }}
-      </div>
-      <div class="field">
-        {{ form.pending_tasks.label_tag }}
-        {{ form.pending_tasks }}
-        {{ form.pending_tasks.errors }}
-      </div>
-      <div class="field field--full">
-        {{ form.description.label_tag }}
-        {{ form.description }}
-        {{ form.description.errors }}
-      </div>
-    </div>
-    <div class="form-actions">
-      <button class="btn primary" type="submit">Guardar finca</button>
-      <a class="btn ghost" href="{% url 'farm_list' %}">Cancelar</a>
+
     </div>
   </form>
+
   {% if pending_tasks is not None %}
     <section class="panel pending-panel">
       <div class="section-head">
@@ -115,7 +120,7 @@
         <div class="mini-grid">
           {% for task in pending_tasks %}
             <div
-              class="mini-card task-item"
+              class="mini-card mini-card--with-menu task-item"
               data-task-id="{{ task.id }}"
               data-task-title="{{ task.title }}"
               data-task-description="{{ task.description|default:'Sin descripcion' }}"
@@ -127,13 +132,28 @@
               data-task-scheduled="{{ task.scheduled_date|date:'d/m/Y'|default:'-' }}"
             >
               {% if can_manage_tasks %}
-                <form class="task-delete" method="post" action="{% url 'task_delete' task.id %}">
-                  {% csrf_token %}
-                  <input type="hidden" name="next" value="{% url 'farm_edit' farm.id %}">
-                  <button type="submit" aria-label="Eliminar tarea" onclick="return confirm('Eliminar tarea?');">
-                    &times;
-                  </button>
-                </form>
+                <div class="mini-card__actions">
+                  <div class="kebab-menu kebab-menu--compact" data-kebab>
+                    <button
+                      type="button"
+                      class="kebab-menu__trigger"
+                      aria-haspopup="menu"
+                      aria-expanded="false"
+                      aria-label="Más acciones para {{ task.title }}"
+                      data-kebab-trigger
+                    >
+                      <span aria-hidden="true">⋮</span>
+                    </button>
+                    <div class="kebab-menu__panel" role="menu" data-kebab-panel hidden>
+                      <a class="kebab-menu__item" role="menuitem" href="{% url 'task_edit' task.id %}">Editar</a>
+                      <form class="kebab-menu__form" method="post" action="{% url 'task_delete' task.id %}" data-confirm="Eliminar tarea?" data-async data-async-remove="[data-task-id='{{ task.id }}']" data-async-label="Eliminando tarea..." data-async-done="Tarea eliminada.">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{% url 'farm_edit' farm.id %}">
+                        <button class="kebab-menu__item kebab-menu__item--danger" type="submit" role="menuitem">Eliminar</button>
+                      </form>
+                    </div>
+                  </div>
+                </div>
               {% endif %}
               <h3>{{ task.title }}</h3>
               <div class="task-meta compact">
@@ -141,9 +161,6 @@
                 <span>Limite: {{ task.due_date|date:"d/m/Y"|default:"-" }}</span>
                 <span>Asignado: {{ task.assigned_to|default:"-" }}</span>
               </div>
-              {% if can_manage_tasks %}
-                <a class="link" href="{% url 'task_edit' task.id %}">Editar tarea</a>
-              {% endif %}
             </div>
           {% endfor %}
         </div>
@@ -152,6 +169,7 @@
       {% endif %}
     </section>
   {% endif %}
+
   <script
     src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
@@ -165,4 +183,273 @@
   ></script>
   <script src="{% static 'fincas/map_picker.js' %}" defer></script>
   <script src="{% static 'fincas/geolocation.js' %}" defer></script>
+
+  {% if farm %}
+    <div
+      id="aerial-modal"
+      class="aerial-modal"
+      hidden
+      data-upload-init-url="{% url 'farm_aerial_upload_init' farm.id %}"
+      data-upload-chunk-url="{% url 'farm_aerial_upload_chunk' farm.id %}"
+      data-upload-complete-url="{% url 'farm_aerial_upload_complete' farm.id %}"
+      data-status-url="{% url 'farm_aerial_status' farm.id %}"
+      data-position-url="{% url 'farm_aerial_position' farm.id %}"
+      data-max-bytes="{{ aerial_video_max_bytes }}"
+      data-chunk-bytes="{{ aerial_upload_chunk_bytes }}"
+    >
+      <div class="aerial-modal-backdrop" data-aerial-close></div>
+      <div class="aerial-modal-card" role="dialog" aria-labelledby="aerial-title">
+        <header class="aerial-modal-head">
+          <h2 id="aerial-title">Mapa aéreo desde video de dron</h2>
+          <button type="button" class="aerial-close" data-aerial-close aria-label="Cerrar">&times;</button>
+        </header>
+        <section class="aerial-modal-body">
+          <div class="aerial-current" id="aerial-current-card" hidden>
+            <div>
+              <strong>Ya tenés un mapa aéreo cargado</strong>
+              <p class="muted">Podés volver a calibrarlo si la sobreposición no encaja con el terreno.</p>
+            </div>
+            <button type="button" class="btn small primary" id="aerial-recalibrate-top">Recalibrar mapa aéreo</button>
+          </div>
+
+          <div class="aerial-help-entry">
+            <div>
+              <strong>Guía de vuelo</strong>
+              <p>Revisá los pasos recomendados antes de subir el video del dron.</p>
+            </div>
+            <button type="button" class="btn small ghost" id="aerial-help-open">Ver pasos</button>
+          </div>
+
+          <div class="aerial-methods" aria-label="Opciones de mapa aéreo">
+            <article class="aerial-method-card">
+              <span class="aerial-method-kicker">Método actual</span>
+              <strong>Video + calibración con 3 puntos</strong>
+              <p>Subí el video, elegí la dirección y marcá 3 puntos en el mapa y la imagen para alinearlos.</p>
+            </article>
+            <article class="aerial-method-card aerial-method-card--dji">
+              <span class="aerial-method-kicker">DJI avanzado</span>
+              <strong>Plan por fotos para Mini 4 Pro</strong>
+              <p>Prepará altura, solapes y velocidad para una misión de mapeo por fotos.</p>
+              <button type="button" class="btn small ghost" id="aerial-dji-toggle" aria-expanded="false">Configurar DJI</button>
+            </article>
+          </div>
+
+          <section id="aerial-dji-panel" class="aerial-dji-panel" hidden>
+            <div class="aerial-dji-head">
+              <div>
+                <span class="aerial-method-kicker">Mini 4 Pro</span>
+                <h3>Plan de vuelo avanzado</h3>
+              </div>
+              <span class="aerial-dji-badge">Fotos, no video</span>
+            </div>
+            <p class="aerial-note">Esta etapa todavía no vuela el dron desde el navegador. Calcula un plan base para que luego generemos el archivo DJI/KMZ y lo importés en DJI Fly.</p>
+            <div class="aerial-dji-grid">
+              <label>
+                <span>Altura</span>
+                <input id="aerial-dji-altitude" type="number" min="25" max="120" step="5" value="80">
+                <small>m</small>
+              </label>
+              <label>
+                <span>Solape frontal</span>
+                <input id="aerial-dji-front-overlap" type="number" min="50" max="90" step="5" value="80">
+                <small>%</small>
+              </label>
+              <label>
+                <span>Solape lateral</span>
+                <input id="aerial-dji-side-overlap" type="number" min="50" max="90" step="5" value="70">
+                <small>%</small>
+              </label>
+              <label>
+                <span>Velocidad</span>
+                <input id="aerial-dji-speed" type="number" min="1" max="8" step="0.5" value="4">
+                <small>m/s</small>
+              </label>
+              <label>
+                <span>Margen</span>
+                <input id="aerial-dji-margin" type="number" min="0" max="40" step="1" value="8">
+                <small>m</small>
+              </label>
+              <label>
+                <span>Dirección</span>
+                <select id="aerial-dji-direction">
+                  <option value="auto">Automática</option>
+                  <option value="north-south">Norte-Sur</option>
+                  <option value="east-west">Este-Oeste</option>
+                </select>
+              </label>
+            </div>
+            <div class="aerial-actions">
+              <button type="button" class="btn small primary" id="aerial-dji-estimate">Calcular plan</button>
+              <button type="button" class="btn small ghost" id="aerial-dji-export" disabled>Generar misión DJI próximamente</button>
+            </div>
+            <div id="aerial-dji-result" class="aerial-dji-result" hidden></div>
+          </section>
+          <p class="aerial-note">La subida se envía en partes desde tu navegador. Cada parte viaja en bloques de hasta {{ aerial_upload_chunk_bytes|filesizeformat }} y el máximo total sigue siendo {{ aerial_video_max_bytes|filesizeformat }}.</p>
+          <p class="aerial-note">El procesamiento tarda entre 1 y 4 minutos. Podés cerrar este modal: el resultado quedará guardado y aparecerá la próxima vez que abras la finca.</p>
+
+          <form id="aerial-form" class="aerial-form" enctype="multipart/form-data">
+            {% csrf_token %}
+            <label class="aerial-file">
+              <span>Seleccionar video</span>
+              <input type="file" name="video" accept="video/mp4,video/quicktime,video/x-msvideo,video/x-matroska,video/webm" required>
+            </label>
+            <button type="submit" class="btn primary" id="aerial-submit">Subir y procesar</button>
+          </form>
+
+          <div id="aerial-state" class="aerial-state" hidden>
+            <div class="aerial-state-row">
+              <span class="aerial-spinner" id="aerial-state-spinner" aria-hidden="true" hidden></span>
+              <span id="aerial-state-text">Procesando…</span>
+              <span id="aerial-state-percent" class="aerial-state-percent" hidden>0%</span>
+            </div>
+            <div
+              id="aerial-progress"
+              class="aerial-progress"
+              hidden
+              role="progressbar"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+            >
+              <div id="aerial-progress-bar" class="aerial-progress-bar"></div>
+            </div>
+            <p id="aerial-progress-meta" class="aerial-progress-meta" hidden>0 / 0 MB</p>
+            <div id="aerial-log" class="aerial-log" hidden>
+              <div class="aerial-log-label">Actividad del servidor</div>
+              <div id="aerial-log-lines" class="aerial-log-lines"></div>
+            </div>
+          </div>
+
+          <div id="aerial-calibration" class="aerial-calibration" hidden>
+            <div id="aerial-step-dir" class="aerial-calib-step">
+              <h4 class="aerial-step-title">Paso 1 de 3 — Dirección de la imagen</h4>
+              <p class="aerial-step-desc">¿Hacia qué punto cardinal apunta el borde superior de tu imagen aérea?</p>
+              <div class="aerial-compass-grid">
+                <button class="aerial-dir-btn" data-angle="315">↖ NO</button>
+                <button class="aerial-dir-btn" data-angle="0">↑ Norte</button>
+                <button class="aerial-dir-btn" data-angle="45">NE ↗</button>
+                <button class="aerial-dir-btn" data-angle="270">O ←</button>
+                <div class="aerial-compass-center">?</div>
+                <button class="aerial-dir-btn" data-angle="90">E →</button>
+                <button class="aerial-dir-btn" data-angle="225">↙ SO</button>
+                <button class="aerial-dir-btn" data-angle="180">Sur ↓</button>
+                <button class="aerial-dir-btn" data-angle="135">SE ↘</button>
+              </div>
+              <div class="aerial-dir-thumb-wrap">
+                <img id="aerial-dir-thumb" class="aerial-dir-thumb" src="" alt="Vista previa">
+              </div>
+              <div class="aerial-step-actions">
+                <button id="aerial-dir-confirm" class="btn small primary" disabled>Confirmar dirección →</button>
+              </div>
+            </div>
+
+            <div id="aerial-step-map" class="aerial-calib-step" hidden>
+              <h4 class="aerial-step-title">Paso 2 de 3 — Puntos en el mapa real</h4>
+              <p class="aerial-step-desc">Hacé clic en <strong>3 lugares reconocibles</strong> del mapa (esquinas de potreros, cruces de caminos, árboles únicos).</p>
+              <div id="aerial-map-gcp-list" class="aerial-gcp-list"></div>
+              <div class="aerial-step-actions">
+                <button id="aerial-step-map-back" class="btn small ghost">← Atrás</button>
+                <button id="aerial-step-map-next" class="btn small primary" disabled>Siguiente →</button>
+              </div>
+            </div>
+
+            <div id="aerial-step-img" class="aerial-calib-step" hidden>
+              <h4 class="aerial-step-title">Paso 3 de 3 — Puntos en la imagen aérea</h4>
+              <p id="aerial-step-img-desc" class="aerial-step-desc">Hacé clic en los <strong>mismos 3 puntos</strong> dentro de la imagen aérea.</p>
+              <div class="aerial-img-picker-wrap">
+                <div id="aerial-img-picker" class="aerial-img-picker">
+                  <img id="aerial-gcp-img" src="" alt="Imagen aérea" draggable="false">
+                </div>
+              </div>
+              <div id="aerial-img-gcp-list" class="aerial-gcp-list"></div>
+              <div class="aerial-step-actions">
+                <button id="aerial-step-img-back" class="btn small ghost">← Atrás</button>
+                <button id="aerial-align-btn" class="btn small primary" disabled>Alinear imagen →</button>
+              </div>
+            </div>
+
+            <div id="aerial-aligned" class="aerial-aligned" hidden>
+              <p class="aerial-step-desc">Imagen alineada sobre el mapa.</p>
+              <div class="aerial-actions">
+                <button type="button" class="btn small primary" id="aerial-save">Guardar posición</button>
+                <button type="button" class="btn small ghost" id="aerial-recalibrate">Recalibrar</button>
+              </div>
+              <p class="aerial-status-line" id="aerial-saved-msg" hidden>Posición guardada.</p>
+            </div>
+          </div>
+        </section>
+
+        <div id="aerial-help-modal" class="aerial-help-modal" hidden>
+          <div class="aerial-help-backdrop" data-aerial-help-close></div>
+          <div class="aerial-help-card" role="dialog" aria-modal="true" aria-labelledby="aerial-help-title">
+            <header class="aerial-help-head">
+              <h3 id="aerial-help-title">Pasos para grabar el video</h3>
+              <button type="button" class="aerial-close" data-aerial-help-close aria-label="Cerrar pasos">&times;</button>
+            </header>
+            <ol class="aerial-instructions">
+              <li>Volá el dron <strong>en zigzag</strong>, con la cámara apuntando al suelo (ángulo nadir, 90°).</li>
+              <li>Mantené una <strong>altura constante</strong> entre 80 y 150 m.</li>
+              <li>Procurá que cada pasada se <strong>solape ~70 %</strong> con la anterior.</li>
+              <li>Día sin viento fuerte y con buena luz, evitando sombras duras.</li>
+              <li>Duración del video: entre 30 segundos y 3 minutos.</li>
+              <li>Formatos: <code>mp4</code>, <code>mov</code>, <code>mkv</code>, <code>webm</code>. Tamaño máximo total {{ aerial_video_max_bytes|filesizeformat }}.</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div
+      id="aerial-split"
+      class="aerial-split"
+      hidden
+      data-position-url="{% url 'farm_aerial_position' farm.id %}"
+      data-lat="{{ farm.latitude|default:'' }}"
+      data-lon="{{ farm.longitude|default:'' }}"
+    >
+      <header class="aerial-split__head">
+        <div>
+          <h2>Recalibrar mapa aéreo</h2>
+          <p class="muted">Marcá 3 puntos coincidentes en la imagen aérea y en el mapa real.</p>
+        </div>
+        <button type="button" class="aerial-close" id="aerial-split-close" aria-label="Cerrar">&times;</button>
+      </header>
+      <div class="aerial-split__body">
+        <section class="aerial-split__pane">
+          <div class="aerial-split__pane-head">
+            <h3>Mapa aéreo</h3>
+            <span class="aerial-split__counter" id="aerial-split-img-counter">0 puntos</span>
+          </div>
+          <div class="aerial-split__rotate-bar">
+            <button type="button" class="btn small ghost" id="aerial-split-rot-left" aria-label="Rotar 90° a la izquierda">↺ 90°</button>
+            <button type="button" class="btn small ghost" id="aerial-split-rot-fine-left" aria-label="Rotar 5° a la izquierda">↺ 5°</button>
+            <input type="range" id="aerial-split-rotation" min="-180" max="180" step="1" value="0">
+            <span class="aerial-split__rotation-label" id="aerial-split-rotation-label">0°</span>
+            <button type="button" class="btn small ghost" id="aerial-split-rot-fine-right" aria-label="Rotar 5° a la derecha">↻ 5°</button>
+            <button type="button" class="btn small ghost" id="aerial-split-rot-right" aria-label="Rotar 90° a la derecha">↻ 90°</button>
+            <button type="button" class="btn small ghost" id="aerial-split-rot-reset">Reset</button>
+          </div>
+          <div class="aerial-split__image-wrap" id="aerial-split-image-wrap">
+            <img id="aerial-split-img" src="" alt="Mapa aéreo" draggable="false">
+          </div>
+        </section>
+        <section class="aerial-split__pane">
+          <div class="aerial-split__pane-head">
+            <h3>Mapa real</h3>
+            <span class="aerial-split__counter" id="aerial-split-map-counter">0 / 3 puntos</span>
+          </div>
+          <div id="aerial-split-map" class="aerial-split__map"></div>
+        </section>
+      </div>
+      <footer class="aerial-split__foot">
+        <div class="aerial-split__hint" id="aerial-split-hint">Hacé click en un punto reconocible de la imagen y luego en su ubicación exacta del mapa. Repetí 3 veces.</div>
+        <div class="aerial-split__actions">
+          <button type="button" class="btn small ghost" id="aerial-split-reset">Reiniciar puntos</button>
+          <button type="button" class="btn primary" id="aerial-split-save" disabled>Alinear y guardar</button>
+        </div>
+      </footer>
+    </div>
+
+    <script src="{% static 'fincas/aerial_map.js' %}" defer></script>
+  {% endif %}
 {% endblock %}

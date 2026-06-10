@@ -11,296 +11,562 @@
 {% endblock %}
 
 {% block content %}
-  <section class="page-head">
-    <div>
-      <h1>{{ farm.name }}</h1>
-      <p>Detalle de la finca y pendientes asociados.</p>
-    </div>
-    <div class="page-actions">
-      {% if can_manage_farms %}
-        <a class="btn primary" href="{% url 'farm_edit' farm.id %}">Editar todo</a>
-      {% endif %}
-    </div>
-  </section>
+  <section class="panel farm-detail-panel">
+    <div class="farm-2col">
 
-  <section class="panel">
-      <h2>Informacion general</h2>
-      <p class="muted">{{ farm.location }}</p>
-      <div class="meta-grid">
-        <div>
-          <span class="meta-label">Tamano (m2)</span>
-          <span>{{ farm.size_display_m2 }}</span>
-        </div>
-        <div>
-          <span class="meta-label">Altura</span>
-          <span>{{ farm.elevation|default:"-" }}</span>
-        </div>
-        <div>
-          <span class="meta-label">Cant matas</span>
-          <span>{{ farm.plant_count }}</span>
-        </div>
-        <div>
-          <span class="meta-label">Lat / Lon</span>
-          <span>{{ farm.latitude|default:"-" }}, {{ farm.longitude|default:"-" }}</span>
-        </div>
-      </div>
-      <div class="satellite-card">
-        <div class="satellite-head">
-          <span class="meta-label">Vista satelital</span>
-          {% if farm.latitude and farm.longitude %}
-            <div class="satellite-actions">
-              <a
-                class="btn small ghost"
-                href="https://www.google.com/maps/search/?api=1&query={{ farm.latitude }},{{ farm.longitude }}"
-                target="_blank"
-                rel="noopener noreferrer"
-              >Google Maps</a>
-              <a
-                class="btn small ghost"
-                href="https://waze.com/ul?ll={{ farm.latitude }},{{ farm.longitude }}&navigate=yes"
-                target="_blank"
-                rel="noopener noreferrer"
-              >Waze</a>
-            </div>
-          {% endif %}
-        </div>
-        {% if farm.latitude and farm.longitude %}
-          {{ farm.area_polygon|json_script:"farm-area-polygon" }}
-          <div class="map-preview">
-            <div
-              id="farm-map-preview"
-              class="map-preview-canvas"
-              data-lat="{{ farm.latitude }}"
-              data-lon="{{ farm.longitude }}"
-            ></div>
-            <a
-              class="map-preview-link"
-              href="https://www.google.com/maps/search/?api=1&query={{ farm.latitude }},{{ farm.longitude }}"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Ver en Google Maps
-            </a>
+      {# ── Left: info ── #}
+      <aside class="farm-2col__info farm-info-menu" aria-label="Resumen de finca">
+        <div class="farm-info-menu__top">
+          <div>
+            <span class="meta-label">Finca</span>
+            <h2 class="farm-info-menu__name">{{ farm.name }}</h2>
           </div>
-        {% else %}
-          <div class="map-preview-empty">Ubicacion no definida.</div>
-        {% endif %}
-      </div>
-      <div class="meta-block">
-        <span class="meta-label">Clima</span>
-        {% if farm.climate_temp_c != None or farm.climate_humidity != None or farm.climate_precip_mm != None or farm.climate_wind_kph != None %}
-          <div class="climate-row">
-            {% if farm.climate_temp_c != None %}
-              <span class="climate-chip">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M14 14.76V5a2 2 0 0 0-4 0v9.76a3 3 0 1 0 4 0Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                  <line x1="12" y1="9" x2="12" y2="14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                </svg>
-                <span>{{ farm.climate_temp_c }}C</span>
-              </span>
-            {% endif %}
-            {% if farm.climate_humidity != None %}
-              <span class="climate-chip">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M12 2s6 7 6 11a6 6 0 1 1-12 0c0-4 6-11 6-11Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-                <span>{{ farm.climate_humidity }}%</span>
-              </span>
-            {% endif %}
-            {% if farm.climate_precip_mm != None %}
-              <span class="climate-chip">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M7 18a4 4 0 1 1 1-7.87A5 5 0 0 1 18 12h1a3 3 0 1 1 0 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                  <line x1="9" y1="20" x2="9" y2="22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                  <line x1="13" y1="20" x2="13" y2="22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                  <line x1="17" y1="20" x2="17" y2="22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                </svg>
-                <span>{{ farm.climate_precip_mm }}mm</span>
-              </span>
-            {% endif %}
-            {% if farm.climate_wind_kph != None %}
-              <span class="climate-chip">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M3 8h10a3 3 0 1 0-3-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                  <path d="M3 14h14a3 3 0 1 1-3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-                <span>{{ farm.climate_wind_kph }}kmh</span>
-              </span>
-            {% endif %}
-          </div>
-        {% else %}
-          <span class="muted">Sin datos</span>
-        {% endif %}
-        {% if farm.climate_updated_at %}
-          <p class="muted">Actualizado: {{ farm.climate_updated_at|date:"d/m/Y H:i" }}</p>
-        {% endif %}
-      </div>
-      {% if farm.description %}
-        <p class="description">{{ farm.description }}</p>
-      {% endif %}
-  </section>
+        </div>
 
-  <section class="panel crop-panel">
-    <div class="section-head">
-      <h2>Cultivos</h2>
-      <div class="section-actions">
-        <span class="pill">{{ crop_records|length }}</span>
+        <div class="farm-stats" aria-label="Indicadores de finca">
+          <div class="farm-stat">
+            <span class="farm-stat__label">Tamaño</span>
+            <strong>{{ farm.size_display_m2 }}</strong>
+          </div>
+          <div class="farm-stat">
+            <span class="farm-stat__label">Altura</span>
+            <strong>{% if farm.elevation != None %}{{ farm.elevation|floatformat:0 }}{% else %}-{% endif %}</strong>
+          </div>
+          <div class="farm-stat">
+            <span class="farm-stat__label">Registros</span>
+            <strong>{{ plants_total }}</strong>
+          </div>
+        </div>
+
+        <div class="farm-coordinate">
+          <span class="meta-label">Ubicación</span>
+          <span class="farm-coordinate__value">{{ farm.location|default:"Sin ubicación" }}</span>
+        </div>
+
         {% if can_manage_farms %}
-          <a
-            class="btn small primary"
-            href="{% url 'crop_record_create' %}?farm_id={{ farm.id }}"
-          >Nuevo cultivo</a>
+          <div class="farm-detail-tools">
+            <a class="btn small ghost"
+               data-form-modal
+               data-form-url="{% url 'farm_quickreg' farm.id %}?modal=1"
+               data-form-title="QR Peones"
+               href="{% url 'farm_quickreg' farm.id %}">QR Peones</a>
+            {% if farm.latitude and farm.longitude %}
+              <button type="button" class="btn small ghost" id="scan-3d-upload-btn" title="Sube un GLB/USDZ capturado en tu iPhone (Scaniverse, Polycam, Reality Composer)">+ Escaneo 3D</button>
+            {% endif %}
+            <a class="btn small primary" href="{% url 'farm_edit' farm.id %}">Editar</a>
+          </div>
         {% endif %}
-      </div>
-    </div>
-    {% if crop_records %}
-      <div class="mini-grid">
-        {% for record in crop_records %}
-          <div class="mini-card crop-card">
-            <div class="crop-head">
-              <h3>Plantacion {{ record.planting_date|date:"d/m/Y" }}</h3>
+
+        {% if farm.description %}
+          <p class="description">{{ farm.description }}</p>
+        {% endif %}
+
+        {# ── Plantas (lista compacta) ── #}
+        <div class="plant-manager">
+          <div class="plant-list-head">
+            <div>
+              <span class="meta-label">Inventario</span>
+              <h3>Plantas</h3>
+            </div>
+            <div class="plant-list-head__actions">
               {% if can_manage_farms %}
-                <div class="row-actions">
-                  <a class="link" href="{% url 'crop_record_edit' record.id %}">Editar</a>
-                  <form method="post" action="{% url 'crop_record_delete' record.id %}">
-                    {% csrf_token %}
-                    <button class="btn small danger" type="submit" onclick="return confirm('Eliminar cultivo?');">
-                      Eliminar
-                    </button>
-                  </form>
-                </div>
+                <a
+                  class="btn small primary"
+                  data-form-modal
+                  data-form-url="{% url 'crop_record_create' %}?farm_id={{ farm.id }}&next={{ request.get_full_path|urlencode }}&modal=1"
+                  data-form-title="Nueva planta"
+                  href="{% url 'crop_record_create' %}?farm_id={{ farm.id }}&next={{ request.get_full_path|urlencode }}"
+                >Nueva</a>
               {% endif %}
             </div>
-            <div class="crop-meta">
-              <span>Tamano: {{ record.size_display_m2 }}</span>
-              <span>Cantidad: {{ record.quantity }}</span>
-              <span>Ubicacion: {{ record.location_detail }}</span>
-            </div>
-            {% if record.images.all %}
-              {% with record.images.all|length as image_count %}
-                <div class="crop-images">
-                  {% for image in record.images.all|slice:":3" %}
-                    <img src="{{ image.image.url }}" alt="Cultivo {{ record.id }}">
-                  {% endfor %}
-                  {% if image_count > 3 %}
-                    <span class="pill">+{{ image_count|add:"-3" }}</span>
-                  {% endif %}
-                </div>
-              {% endwith %}
-            {% endif %}
           </div>
-        {% endfor %}
-      </div>
-    {% else %}
-      <p class="muted">No hay cultivos registrados en esta finca.</p>
-    {% endif %}
-  </section>
-
-  <section class="panel pending-panel">
-    <div class="section-head">
-      <h2>Tareas pendientes</h2>
-      <div class="section-actions">
-        <span class="pill">{{ pending_tasks|length }}</span>
-        {% if can_manage_tasks %}
-          <a
-            class="btn small primary task-create-trigger"
-            href="{% url 'task_create' %}?farm_id={{ farm.id }}"
-            data-farm-id="{{ farm.id }}"
-          >Nueva tarea</a>
+        {% if crop_records %}
+          <div class="plant-list"
+               data-plant-list
+               data-more-url="{% url 'farm_plants_more' farm.id %}"
+               data-offset="{{ crop_records|length }}"
+               data-has-more="{% if plants_has_more %}1{% else %}0{% endif %}">
+            {% include 'fincas/_plant_inventory_items.html' with records=crop_records next_url=request.get_full_path %}
+          </div>
+          {% if plants_has_more %}
+            <div class="plant-list-more" data-plant-list-more>
+              <span class="plant-list-more__sentinel" data-plant-list-sentinel></span>
+              <button type="button" class="btn small ghost" data-plant-list-more-btn>Cargar más plantas</button>
+            </div>
+          {% endif %}
+        {% else %}
+          <p class="muted" style="font-size:0.85rem;margin-top:0.5rem;">No hay plantas registradas.</p>
         {% endif %}
-      </div>
-    </div>
-    {% if pending_tasks %}
-      <div class="mini-grid">
-        {% for task in pending_tasks %}
-          <div
-            class="mini-card task-item"
-            data-task-id="{{ task.id }}"
-            data-task-title="{{ task.title }}"
-            data-task-description="{{ task.description|default:'Sin descripcion' }}"
-            data-task-status="{{ task.status|default:'-' }}"
-            data-task-farm="{{ task.farm|default:'-' }}"
-            data-task-assigned="{{ task.assigned_to|default:'-' }}"
-            data-task-created="{{ task.created_at|date:'d/m/Y' }}"
-            data-task-due="{{ task.due_date|date:'d/m/Y'|default:'-' }}"
-            data-task-scheduled="{{ task.scheduled_date|date:'d/m/Y'|default:'-' }}"
-          >
-            {% if can_manage_tasks %}
-              <form class="task-delete" method="post" action="{% url 'task_delete' task.id %}">
-                {% csrf_token %}
-                <input type="hidden" name="next" value="{% url 'farm_detail' farm.id %}">
-                <button type="submit" aria-label="Eliminar tarea" onclick="return confirm('Eliminar tarea?');">
-                  &times;
-                </button>
-              </form>
-            {% endif %}
-            <h3>{{ task.title }}</h3>
-            <div class="task-meta compact">
-              <span>Estado: {{ task.status|default:"-" }}</span>
-              <span>Limite: {{ task.due_date|date:"d/m/Y"|default:"-" }}</span>
-              <span>Asignado: {{ task.assigned_to|default:"-" }}</span>
+        </div>
+      </aside>
+
+      {# ── Right: map ── #}
+      <div class="farm-2col__map">
+        <div class="satellite-card" style="margin-top:0;"
+             data-right-side
+             data-climate-url="{% url 'farm_climate_history_api' farm.id %}"
+             data-humidity-url="{% url 'farm_humidity_history_api' farm.id %}"
+             data-harvest-url="{% url 'farm_harvest_history_api' farm.id %}">
+          <div class="satellite-head">
+            <div class="right-side-tabs" role="group" aria-label="Vista del panel">
+              <button type="button" class="right-side-tab is-active" data-right-control="map" aria-pressed="true">Mapa</button>
+              <button type="button" class="right-side-tab" data-right-control="climate" aria-pressed="false">Clima</button>
+              <button type="button" class="right-side-tab right-side-tab--metric" data-right-control="metric" aria-pressed="false">Lluvia</button>
             </div>
-            {% if can_manage_tasks %}
-              <a class="link" href="{% url 'task_edit' task.id %}">Editar tarea</a>
+          </div>
+          <div data-right-panel="map">
+            {% if farm.latitude and farm.longitude %}
+              {{ farm.area_polygon|json_script:"farm-area-polygon" }}
+              {% if aerial_map_data %}
+                {{ aerial_map_data|json_script:"farm-aerial-placement" }}
+              {% endif %}
+              {{ plants_geo|json_script:"farm-plants-geo-data" }}
+              {{ scans_3d_data|json_script:"farm-scans-3d-data" }}
+              <div class="map-preview">
+                <div
+                  id="farm-map-preview"
+                  class="map-preview-canvas"
+                  data-lat="{{ farm.latitude }}"
+                  data-lon="{{ farm.longitude }}"
+                  data-farm-id="{{ farm.id }}"
+                  data-scans-upload-url="{% url 'farm_scans_3d_api' farm.id %}"
+                  {% if can_manage_farms %}data-can-manage="1"{% endif %}
+                  {% if aerial_map_data %}data-aerial-image="{{ aerial_map_data.image_url }}"{% endif %}
+                ></div>
+                <a
+                  class="map-preview-link"
+                  href="https://www.google.com/maps/search/?api=1&query={{ farm.latitude }},{{ farm.longitude }}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Ver en Google Maps
+                </a>
+              </div>
+            {% else %}
+              <div class="map-preview-empty">Ubicacion no definida.</div>
             {% endif %}
           </div>
-        {% endfor %}
+          <div data-right-panel="chart" hidden>
+            <div class="right-side-chart-wrap">
+              <canvas id="farm-side-chart"></canvas>
+            </div>
+            <p class="muted right-side-chart-state" data-chart-state hidden></p>
+          </div>
+
+          <div class="farm-weather-card farm-weather-card--dash" data-climate-trigger data-history-url="{% url 'farm_climate_history_api' farm.id %}" role="button" tabindex="0" title="Ver histórico anual con gráficos">
+            <div class="farm-block-head">
+              <span class="meta-label">Clima <small style="font-weight:400;opacity:.7;">· toca para ver histórico</small></span>
+              <span
+                class="farm-updated"
+                {% if farm.climate_updated_at %}title="Última actualización: {{ farm.climate_updated_at|date:'d/m/Y H:i' }}"{% endif %}
+              >Actualización diaria 11:59 p. m.</span>
+            </div>
+            {% if farm.climate_temp_c != None or farm.climate_humidity != None or farm.climate_precip_mm != None or farm.climate_wind_kph != None %}
+              <div class="climate-row">
+                {% if farm.climate_temp_c != None %}
+                  <span class="climate-chip">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M14 14.76V5a2 2 0 0 0-4 0v9.76a3 3 0 1 0 4 0Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                      <line x1="12" y1="9" x2="12" y2="14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                    <span>{{ farm.climate_temp_c }}&deg;C</span>
+                  </span>
+                {% endif %}
+                {% if farm.climate_humidity != None %}
+                  <span class="climate-chip">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M12 2s6 7 6 11a6 6 0 1 1-12 0c0-4 6-11 6-11Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <span>{{ farm.climate_humidity }}%</span>
+                  </span>
+                {% endif %}
+                {% if farm.climate_precip_mm != None %}
+                  <span class="climate-chip">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M7 18a4 4 0 1 1 1-7.87A5 5 0 0 1 18 12h1a3 3 0 1 1 0 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                      <line x1="9" y1="20" x2="9" y2="22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                      <line x1="13" y1="20" x2="13" y2="22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                      <line x1="17" y1="20" x2="17" y2="22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                    <span>{{ farm.climate_precip_mm }} mm</span>
+                  </span>
+                {% endif %}
+                {% if farm.climate_wind_kph != None %}
+                  <span class="climate-chip">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M3 8h10a3 3 0 1 0-3-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                      <path d="M3 14h14a3 3 0 1 1-3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <span>{{ farm.climate_wind_kph }} km/h</span>
+                  </span>
+                {% endif %}
+              </div>
+            {% else %}
+              <span class="muted">Sin datos</span>
+            {% endif %}
+          </div>
+        </div>
       </div>
-    {% else %}
-      <p class="muted">No hay tareas pendientes en esta finca.</p>
-    {% endif %}
+
+    </div>
+
   </section>
 
-  <section class="panel history-panel">
+  <section class="panel tasks-panel" data-tasks-tabs>
     <div class="section-head">
-      <h2>Historial de tareas</h2>
-      <span class="pill">{{ all_tasks|length }}</span>
-    </div>
-    {% if all_tasks %}
-      <div class="mini-grid">
-        {% for task in all_tasks %}
-          <div
-            class="mini-card task-item"
-            data-task-id="{{ task.id }}"
-            data-task-title="{{ task.title }}"
-            data-task-description="{{ task.description|default:'Sin descripcion' }}"
-            data-task-status="{{ task.status|default:'-' }}"
-            data-task-farm="{{ task.farm|default:'-' }}"
-            data-task-assigned="{{ task.assigned_to|default:'-' }}"
-            data-task-created="{{ task.created_at|date:'d/m/Y' }}"
-            data-task-due="{{ task.due_date|date:'d/m/Y'|default:'-' }}"
-            data-task-scheduled="{{ task.scheduled_date|date:'d/m/Y'|default:'-' }}"
-          >
-            {% if can_manage_tasks %}
-              <form class="task-delete" method="post" action="{% url 'task_delete' task.id %}">
-                {% csrf_token %}
-                <input type="hidden" name="next" value="{% url 'farm_detail' farm.id %}">
-                <button type="submit" aria-label="Eliminar tarea" onclick="return confirm('Eliminar tarea?');">
-                  &times;
-                </button>
-              </form>
-            {% endif %}
-            <h3>{{ task.title }}</h3>
-            <div class="task-meta compact">
-              <span>Estado: {{ task.status|default:"-" }}</span>
-              <span>Creada: {{ task.created_at|date:"d/m/Y" }}</span>
-              <span>Realizacion: {{ task.scheduled_date|date:"d/m/Y"|default:"-" }}</span>
-            </div>
-            {% if can_manage_tasks %}
-              <a class="link" href="{% url 'task_edit' task.id %}">Editar tarea</a>
-            {% endif %}
-          </div>
-        {% endfor %}
+      <div class="tab-bar farm-tab-bar tasks-tab-bar">
+        <button class="tab-link is-active" type="button" data-tasks-tab="pendientes">
+          Tareas pendientes <span class="pill">{{ pending_tasks|length }}</span>
+        </button>
+        <button class="tab-link" type="button" data-tasks-tab="historial">
+          Historial <span class="pill">{{ all_tasks|length }}</span>
+        </button>
       </div>
-    {% else %}
-      <p class="muted">No hay historial de tareas para esta finca.</p>
-    {% endif %}
+      {% if can_manage_tasks %}
+        <a
+          class="btn small primary task-create-trigger"
+          href="{% url 'task_create' %}?farm_id={{ farm.id }}"
+          data-farm-id="{{ farm.id }}"
+        >Nueva tarea</a>
+      {% endif %}
+    </div>
+
+    <div data-tasks-panel="pendientes">
+      {% if pending_tasks %}
+        <div class="mini-grid">
+          {% for task in pending_tasks %}
+            <div
+              class="mini-card mini-card--with-menu task-item"
+              data-task-id="{{ task.id }}"
+              data-task-title="{{ task.title }}"
+              data-task-description="{{ task.description|default:'Sin descripcion' }}"
+              data-task-status="{{ task.status|default:'-' }}"
+              data-task-farm="{{ task.farm|default:'-' }}"
+              data-task-assigned="{{ task.assigned_to|default:'-' }}"
+              data-task-created="{{ task.created_at|date:'d/m/Y' }}"
+              data-task-due="{{ task.due_date|date:'d/m/Y'|default:'-' }}"
+              data-task-scheduled="{{ task.scheduled_date|date:'d/m/Y'|default:'-' }}"
+            >
+              {% if can_manage_tasks %}
+                <div class="mini-card__actions">
+                  <div class="kebab-menu kebab-menu--compact" data-kebab>
+                    <button
+                      type="button"
+                      class="kebab-menu__trigger"
+                      aria-haspopup="menu"
+                      aria-expanded="false"
+                      aria-label="Más acciones para {{ task.title }}"
+                      data-kebab-trigger
+                    >
+                      <span aria-hidden="true">⋮</span>
+                    </button>
+                    <div class="kebab-menu__panel" role="menu" data-kebab-panel hidden>
+                      <a class="kebab-menu__item" role="menuitem" href="{% url 'task_edit' task.id %}">Editar</a>
+                      <form class="kebab-menu__form" method="post" action="{% url 'task_delete' task.id %}" data-confirm="Eliminar tarea?" data-async data-async-remove="[data-task-id='{{ task.id }}']" data-async-label="Eliminando tarea..." data-async-done="Tarea eliminada.">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{% url 'farm_detail' farm.id %}">
+                        <button class="kebab-menu__item kebab-menu__item--danger" type="submit" role="menuitem">Eliminar</button>
+                      </form>
+                    </div>
+                  </div>
+                </div>
+              {% endif %}
+              <h3>{{ task.title }}</h3>
+              <div class="task-meta compact">
+                <span>Estado: {{ task.status|default:"-" }}</span>
+                <span>Limite: {{ task.due_date|date:"d/m/Y"|default:"-" }}</span>
+                <span>Asignado: {{ task.assigned_to|default:"-" }}</span>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="muted">No hay tareas pendientes en esta finca.</p>
+      {% endif %}
+    </div>
+
+    <div data-tasks-panel="historial" hidden>
+      {% if all_tasks %}
+        <ul class="task-history-list">
+          {% for task in all_tasks %}
+            <li
+              class="task-history-row task-item"
+              data-task-id="{{ task.id }}"
+              data-task-title="{{ task.title }}"
+              data-task-description="{{ task.description|default:'Sin descripcion' }}"
+              data-task-status="{{ task.status|default:'-' }}"
+              data-task-farm="{{ task.farm|default:'-' }}"
+              data-task-assigned="{{ task.assigned_to|default:'-' }}"
+              data-task-created="{{ task.created_at|date:'d/m/Y' }}"
+              data-task-due="{{ task.due_date|date:'d/m/Y'|default:'-' }}"
+              data-task-scheduled="{{ task.scheduled_date|date:'d/m/Y'|default:'-' }}"
+            >
+              <div class="task-history-row__main">
+                <span class="task-history-row__title">{{ task.title }}</span>
+                <span class="task-history-row__meta muted">
+                  {{ task.status|default:"-" }} · Creada {{ task.created_at|date:"d/m/Y" }}
+                  {% if task.scheduled_date %} · Realizada {{ task.scheduled_date|date:"d/m/Y" }}{% endif %}
+                  {% if task.assigned_to %} · {{ task.assigned_to }}{% endif %}
+                </span>
+              </div>
+              <div class="task-history-row__actions">
+                {% if can_manage_tasks %}
+                  <div class="kebab-menu kebab-menu--compact" data-kebab>
+                    <button
+                      type="button"
+                      class="kebab-menu__trigger"
+                      aria-haspopup="menu"
+                      aria-expanded="false"
+                      aria-label="Más acciones para {{ task.title }}"
+                      data-kebab-trigger
+                    >
+                      <span aria-hidden="true">⋮</span>
+                    </button>
+                    <div class="kebab-menu__panel" role="menu" data-kebab-panel hidden>
+                      <a class="kebab-menu__item" role="menuitem" href="{% url 'task_edit' task.id %}">Editar</a>
+                      <form class="kebab-menu__form" method="post" action="{% url 'task_delete' task.id %}" data-confirm="Eliminar tarea?" data-async data-async-remove="[data-task-id='{{ task.id }}']" data-async-label="Eliminando tarea..." data-async-done="Tarea eliminada.">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{% url 'farm_detail' farm.id %}">
+                        <button class="kebab-menu__item kebab-menu__item--danger" type="submit" role="menuitem">Eliminar</button>
+                      </form>
+                    </div>
+                  </div>
+                {% endif %}
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">No hay historial de tareas para esta finca.</p>
+      {% endif %}
+    </div>
+
+    <script>
+      (function () {
+        var root = document.querySelector("[data-tasks-tabs]");
+        if (!root) return;
+        var tabs = root.querySelectorAll("[data-tasks-tab]");
+        var panels = root.querySelectorAll("[data-tasks-panel]");
+        tabs.forEach(function (tab) {
+          tab.addEventListener("click", function () {
+            var target = tab.dataset.tasksTab;
+            tabs.forEach(function (t) { t.classList.toggle("is-active", t === tab); });
+            panels.forEach(function (p) { p.hidden = p.dataset.tasksPanel !== target; });
+          });
+        });
+      })();
+    </script>
   </section>
+  {% if can_manage_farms %}
+    <div id="botscora-modal" class="botscora-modal" hidden>
+      <div class="botscora-backdrop" data-botscora-close></div>
+      <div class="botscora-card" role="dialog" aria-modal="true" aria-labelledby="botscora-title">
+        <header class="botscora-head">
+          <h2 id="botscora-title">BotScora</h2>
+          <button type="button" class="botscora-close" data-botscora-close aria-label="Cerrar">&times;</button>
+        </header>
+        <p class="botscora-target muted" id="botscora-target"></p>
+        <form id="botscora-form" enctype="multipart/form-data">
+          {% csrf_token %}
+          <label class="botscora-file">
+            <span>Tomar foto de la planta</span>
+            <input type="file" id="botscora-input" name="image" accept="image/*" capture="environment" required>
+          </label>
+          <img id="botscora-preview" class="botscora-preview" hidden alt="">
+          <button type="submit" class="btn primary" id="botscora-submit">Analizar con IA</button>
+        </form>
+        <div id="botscora-state" class="botscora-state" hidden></div>
+        <div id="botscora-result" class="botscora-result" hidden>
+          <h3>Recomendaciones</h3>
+          <pre id="botscora-text"></pre>
+          <p class="muted" id="botscora-meta"></p>
+        </div>
+      </div>
+    </div>
+    <script src="{% static 'fincas/botscora.js' %}?v=ai-error-copy-20260605" defer></script>
+  {% endif %}
   <script
     src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
     crossorigin=""
     defer
   ></script>
+  <script type="module" src="https://unpkg.com/@google/model-viewer@4.0.0/dist/model-viewer.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
+
+  {# --- Modal genérico de formulario (inline HTML) --- #}
+  <div id="form-modal" class="plant-modal" hidden>
+    <div class="plant-modal__backdrop" data-form-modal-close></div>
+    <div class="plant-modal__card" role="dialog" aria-modal="true" aria-labelledby="form-modal-title">
+      <header class="plant-modal__head">
+        <h2 id="form-modal-title">Formulario</h2>
+        <div class="plant-modal__head-actions">
+          <button type="button" class="plant-modal__close" data-form-modal-close aria-label="Cerrar">&times;</button>
+        </div>
+      </header>
+      <div class="plant-modal__body plant-modal__body--inline" id="form-modal-content">
+        <p class="muted" style="padding:1.5rem">Cargando...</p>
+      </div>
+    </div>
+  </div>
+
+  {# --- Modal: detalle de planta (inline HTML) --- #}
+  <div id="plant-modal" class="plant-modal" hidden>
+    <div class="plant-modal__backdrop" data-plant-modal-close></div>
+    <div class="plant-modal__card plant-modal__card--plant-detail" role="dialog" aria-modal="true" aria-labelledby="plant-modal-title">
+      <header class="plant-modal__head">
+        <h2 id="plant-modal-title">Planta</h2>
+        <div class="plant-modal__head-actions">
+          <button type="button" class="plant-modal__close" data-plant-modal-close aria-label="Cerrar">&times;</button>
+        </div>
+      </header>
+      <div class="plant-modal__body plant-modal__body--inline" id="plant-modal-content">
+        <p class="muted" style="padding:1.5rem">Cargando...</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="{% static 'fincas/inline_modal.js' %}" defer></script>
+  <script src="{% static 'fincas/plant_lightbox.js' %}" defer></script>
+
+  {# --- Modal: histórico climático --- #}
+  <div id="climate-modal" class="scan3d-modal" hidden>
+    <div class="scan3d-backdrop" data-climate-close></div>
+    <div class="scan3d-card climate-card" role="dialog" aria-modal="true" aria-labelledby="climate-title">
+      <header class="scan3d-head">
+        <h2 id="climate-title">Histórico climático — {{ farm.name }}</h2>
+        <button type="button" class="scan3d-close" data-climate-close aria-label="Cerrar">&times;</button>
+      </header>
+      <div class="scan3d-body">
+        <div class="climate-tabs" role="tablist">
+          <button type="button" class="climate-tab is-active" data-climate-metric="precip" role="tab">Lluvia (mm)</button>
+          <button type="button" class="climate-tab" data-climate-metric="temp" role="tab">Temperatura (°C)</button>
+          <button type="button" class="climate-tab" data-climate-metric="wind" role="tab">Viento (km/h)</button>
+          <button type="button" class="climate-tab" data-climate-metric="sun" role="tab">Sol (h)</button>
+        </div>
+        <div class="climate-meta">
+          <span id="climate-last-sync" class="muted"></span>
+          <div class="climate-meta__actions">
+            <span class="climate-years-label muted" id="climate-years-label">Mostrando 10 años</span>
+            <button type="button" class="btn small ghost" id="climate-load-more" title="Trae más años desde Open-Meteo (cap 30)">+ Cargar más años</button>
+            <button type="button" class="btn small ghost" id="climate-refresh">Refrescar</button>
+          </div>
+        </div>
+        <div class="climate-chart-wrap">
+          <canvas id="climate-chart"></canvas>
+        </div>
+        <div id="climate-state" class="muted" hidden></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="{% static 'fincas/farm_climate.js' %}" defer></script>
+
+  {# --- Modal: visor 3D --- #}
+  <div id="scan3d-modal" class="scan3d-modal" hidden>
+    <div class="scan3d-backdrop" data-scan3d-close></div>
+    <div class="scan3d-card" role="dialog" aria-modal="true" aria-labelledby="scan3d-title">
+      <header class="scan3d-head">
+        <h2 id="scan3d-title">Escaneo 3D</h2>
+        <button type="button" class="scan3d-close" data-scan3d-close aria-label="Cerrar">&times;</button>
+      </header>
+      <div class="scan3d-body">
+        <model-viewer
+          id="scan3d-viewer"
+          camera-controls
+          touch-action="pan-y"
+          shadow-intensity="1"
+          exposure="1"
+          auto-rotate
+          ar
+          ar-modes="webxr scene-viewer quick-look"
+          alt="Escaneo 3D"
+          style="width:100%;height:60vh;background:#0f1419;"
+        ></model-viewer>
+        <p class="scan3d-desc muted" id="scan3d-desc"></p>
+        <div class="scan3d-actions">
+          {% if can_manage_farms %}
+            <button type="button" class="btn small ghost danger" id="scan3d-delete">Eliminar escaneo</button>
+          {% endif %}
+          <a class="btn small ghost" id="scan3d-download" target="_blank" rel="noopener noreferrer">Descargar GLB</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# --- Modal: subir escaneo --- #}
+  {% if can_manage_farms %}
+  <div id="scan3d-upload-modal" class="scan3d-modal" hidden>
+    <div class="scan3d-backdrop" data-scan3d-upload-close></div>
+    <div class="scan3d-card scan3d-card--small" role="dialog" aria-modal="true" aria-labelledby="scan3d-upload-title">
+      <header class="scan3d-head">
+        <h2 id="scan3d-upload-title">Subir escaneo 3D</h2>
+        <button type="button" class="scan3d-close" data-scan3d-upload-close aria-label="Cerrar">&times;</button>
+      </header>
+      <div class="scan3d-body">
+        <p class="muted">
+          Captura con tu iPhone, exporta como GLB/USDZ y súbelo aquí. Máximo 80 MB.
+        </p>
+        <div class="app-suggestions" aria-label="Apps de captura 3D recomendadas">
+          <a class="app-suggestion" href="https://apps.apple.com/app/scaniverse/id1541433223" target="_blank" rel="noopener noreferrer" title="Abrir Scaniverse en el App Store">
+            <img src="{% static 'fincas/images/app_scaniverse.png' %}" alt="" loading="lazy">
+            <span class="app-suggestion__name">Scaniverse</span>
+            <span class="app-suggestion__store muted">App Store ↗</span>
+          </a>
+          <a class="app-suggestion" href="https://apps.apple.com/app/polycam-lidar-3d-scanner/id1532482376" target="_blank" rel="noopener noreferrer" title="Abrir Polycam en el App Store">
+            <img src="{% static 'fincas/images/app_polycam.png' %}" alt="" loading="lazy">
+            <span class="app-suggestion__name">Polycam</span>
+            <span class="app-suggestion__store muted">App Store ↗</span>
+          </a>
+          <a class="app-suggestion" href="https://apps.apple.com/app/reality-composer/id1462358802" target="_blank" rel="noopener noreferrer" title="Abrir Reality Composer en el App Store">
+            <img src="{% static 'fincas/images/app_reality_composer.png' %}" alt="" loading="lazy">
+            <span class="app-suggestion__name">Reality Composer</span>
+            <span class="app-suggestion__store muted">App Store ↗</span>
+          </a>
+        </div>
+        <form id="scan3d-upload-form">
+          {% csrf_token %}
+          <label class="scan3d-field">
+            <span>Nombre</span>
+            <input type="text" name="name" required maxlength="120" placeholder="p.ej. Lote A — beneficio">
+          </label>
+          <label class="scan3d-field">
+            <span>Descripción (opcional)</span>
+            <textarea name="description" rows="2" placeholder="¿Qué se ve en este escaneo?"></textarea>
+          </label>
+          <label class="scan3d-field">
+            <span>Archivo (.glb / .gltf / .usdz)</span>
+            <input type="file" name="model_file" accept=".glb,.gltf,.usdz,model/gltf-binary,model/vnd.usdz+zip" required>
+          </label>
+          <p class="muted" id="scan3d-pos-hint">
+            Haz click en el mapa para fijar la posición del escaneo, o se usará la ubicación de la finca.
+          </p>
+          <input type="hidden" name="latitude" id="scan3d-lat" value="{{ farm.latitude }}">
+          <input type="hidden" name="longitude" id="scan3d-lon" value="{{ farm.longitude }}">
+          <div class="scan3d-progress" id="scan3d-progress" hidden>
+            <div class="scan3d-progress__track"><div class="scan3d-progress__fill" id="scan3d-progress-fill"></div></div>
+            <span id="scan3d-progress-label">0%</span>
+          </div>
+          <button type="submit" class="btn primary" id="scan3d-upload-submit">Subir</button>
+          <div class="scan3d-state" id="scan3d-upload-state" hidden></div>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <script src="{% static 'fincas/farm_scan3d.js' %}" defer></script>
+  <script src="{% static 'fincas/plant_icons.js' %}" defer></script>
   <script src="{% static 'fincas/farm_detail_map.js' %}" defer></script>
+  <script src="{% static 'fincas/farm_side_view.js' %}" defer></script>
+  <script src="{% static 'fincas/farm_inventory_fit.js' %}" defer></script>
+  <script src="{% static 'fincas/farm_plants_lazy.js' %}" defer></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      // Asegurar que el mapa se renderiza con el tamaño correcto tras layout completo.
+      setTimeout(function () {
+        if (window._farmMap) { window._farmMap.invalidateSize(); }
+      }, 80);
+    });
+  </script>
 {% endblock %}

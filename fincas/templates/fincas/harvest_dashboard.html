@@ -2,196 +2,571 @@
 {% load static %}
 
 {% block content %}
-  <section class="page-head harvest-head">
-    <div>
-      <h1>{{ title }}</h1>
-      <p>Reporta cosecha del dia o cuenta cajuelas por cosechador.</p>
-    </div>
-    <div class="tab-bar harvest-toggle">
-      <a class="tab-link {% if mode == 'day' %}is-active{% endif %}" href="{% url 'my_week' %}?mode=day">Cosecha del dia</a>
-      <a class="tab-link {% if mode == 'counter' %}is-active{% endif %}" href="{% url 'my_week' %}?mode=counter">Contar cajuelas</a>
-    </div>
-  </section>
+  <section class="harvest-shell">
 
-  {% if mode == "counter" %}
-    {% if counter_done %}
-      <section class="panel harvest-note">
-        <strong>Reporte guardado.</strong> Puedes iniciar otro conteo.
+    {% if register_done %}
+      <section class="harvest-saved">
+        <strong>Reporte guardado</strong>
+        <span>{{ day_total|floatformat:2 }} cajuelas registradas para {{ report_date_value|date:"d/m/Y" }}.</span>
       </section>
     {% endif %}
 
-    <section class="wizard">
-      <ul class="stepper">
-        <li class="step {% if counter_step == 'start' %}active{% elif counter_step == 'assign' %}done{% endif %}">
-          <span class="step-number">1</span>
-          Dia y finca
-        </li>
-        <li class="step {% if counter_step == 'assign' %}active{% endif %}">
-          <span class="step-number">2</span>
-          Cosechadores
-        </li>
-      </ul>
+    <section class="harvest-console harvest-register-console">
+      <form method="post" class="harvest-register-form" data-register-form>
+        {% csrf_token %}
+        {{ form.non_field_errors }}
 
-      <div class="wizard-body">
-        <article class="panel">
-          {% if counter_step == "start" %}
-            <h2>Inicio</h2>
-            <form method="post" action="?mode=counter&counter_step=start">
-              {% csrf_token %}
-              <input type="hidden" name="counter_step" value="start">
-              {{ counter_form.non_field_errors }}
-              <div class="form-grid">
-                <div class="field">
-                  {{ counter_form.report_date.label_tag }}
-                  {{ counter_form.report_date }}
-                  {{ counter_form.report_date.errors }}
-                </div>
-                <div class="field field--full">
-                  {{ counter_form.farm.label_tag }}
-                  {{ counter_form.farm }}
-                  <div class="field-help">Se selecciona la finca mas cercana por defecto.</div>
-                  {{ counter_form.farm.errors }}
-                </div>
+        {# ── Always-visible compact bar ── #}
+        <div class="harvest-bar" data-harvest-bar>
+          <div class="harvest-bar__main">
+            <div class="harvest-bar__intro">
+              <span class="harvest-bar__eyebrow">Registro rapido</span>
+              <div class="harvest-bar__title-row">
+                <strong>Captura de cosecha</strong>
+                <span class="harvest-bar__status" id="harvest-bar-status">Listo para iniciar</span>
               </div>
-              <div class="form-actions">
-                <button class="btn primary" type="submit">Continuar</button>
-              </div>
-            </form>
-          {% else %}
-            <h2>Contar cajuelas</h2>
-            {% if counter_no_harvesters %}
-              <p class="muted">No hay cosechadores en esta organizacion.</p>
-            {% else %}
-              <form method="post" action="?mode=counter&counter_step=assign">
-                {% csrf_token %}
-                <input type="hidden" name="counter_step" value="assign">
-                {{ counter_form.non_field_errors }}
-                <div class="form-grid">
-                  <div class="field field--full">
-                    {{ counter_form.harvester.label_tag }}
-                    {{ counter_form.harvester }}
-                    {{ counter_form.harvester.errors }}
-                  </div>
-                  <div class="field field--full">
-                    {{ counter_form.quantity.label_tag }}
-                    <div class="counter-input" data-counter>
-                      <div class="counter-quick">
-                        <button class="btn ghost small" type="button" data-step="-10">-10</button>
-                        <button class="btn ghost small" type="button" data-step="-1">-1</button>
-                      </div>
-                      {{ counter_form.quantity }}
-                      <div class="counter-quick">
-                        <button class="btn ghost small" type="button" data-step="1">+1</button>
-                        <button class="btn ghost small" type="button" data-step="10">+10</button>
-                      </div>
-                    </div>
-                    {{ counter_form.quantity.errors }}
-                  </div>
-                </div>
-                <div class="form-actions">
-                  <button class="btn primary" type="submit">Agregar cosechador</button>
-                </div>
-              </form>
-            {% endif %}
-          {% endif %}
-        </article>
+              <p id="harvest-bar-copy">Selecciona finca, fecha y abre el panel para registrar cajuelas.</p>
+            </div>
+            <div class="harvest-bar__fields">
+            <div class="measure-field measure-field--farm">
+              {{ form.farm.label_tag }}
+              {{ form.farm }}
+              {{ form.farm.errors }}
+            </div>
+            <div class="measure-field">
+              {{ form.report_date.label_tag }}
+              {{ form.report_date }}
+              {{ form.report_date.errors }}
+            </div>
+          </div>
+          </div>
+          <button
+            type="button"
+            class="btn primary"
+            id="harvest-open-btn"
+            aria-controls="harvest-entry"
+            aria-expanded="{% if register_done %}false{% else %}false{% endif %}"
+            data-open-label="Registrar cosecha"
+            data-active-label="Registrando..."
+            data-confirm-message="Quieres cancelar este registro? Se perderan los cambios no guardados."
+          >Registrar cosecha</button>
+        </div>
 
-      </div>
+        <div id="harvest-entry-backdrop" class="harvest-entry-backdrop" {% if not form.errors %}hidden{% endif %}></div>
+
+        {# ── Collapsible entry section ── #}
+        <div
+          id="harvest-entry"
+          class="harvest-entry{% if form.errors %} is-open{% endif %}"
+          {% if not form.errors %}hidden{% endif %}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="harvest-entry-title"
+          tabindex="-1"
+        >
+          <div class="harvest-entry__head">
+            <div>
+              <span class="harvest-entry__eyebrow">Panel activo</span>
+              <h3 id="harvest-entry-title">Detalle del registro</h3>
+            </div>
+            <div class="harvest-entry__head-actions">
+              <p>Si cambias de idea, puedes cancelar antes de guardar.</p>
+              <button type="button" class="harvest-entry__close" data-register-close>Cerrar</button>
+            </div>
+          </div>
+          <div class="harvest-entry__body">
+            <div class="cajuela-entry cajuela-entry--with-harvesters">
+              <div class="harvester-list-panel" data-harvester-panel>
+                <div class="harvester-list-head">
+                  <div class="harvester-list-head__title">
+                    <span>Cosechador</span>
+                    <strong data-harvester-selected-label>Sin asignar</strong>
+                  </div>
+                  {% if quickreg_qr_url %}
+                    <button class="btn ghost btn--small" type="button" data-open-qr-modal>
+                      Mostrar QR
+                    </button>
+                  {% endif %}
+                </div>
+                {{ form.harvester }}
+                {% if selected_farm %}
+                  {% if farm_harvesters %}
+                    <ul class="harvester-list" role="radiogroup" aria-label="Cosechadores de la finca">
+                      {% for harvester in farm_harvesters %}
+                        <li>
+                          <button
+                            type="button"
+                            class="harvester-cell"
+                            data-harvester-cell
+                            data-harvester-id="{{ harvester.id }}"
+                            data-harvester-name="{{ harvester.get_full_name|default:harvester.username }}"
+                            aria-pressed="false"
+                          >
+                            <span class="harvester-cell__avatar" aria-hidden="true">{{ harvester.get_full_name|default:harvester.username|first|upper }}</span>
+                            <span class="harvester-cell__name">{{ harvester.get_full_name|default:harvester.username }}</span>
+                          </button>
+                        </li>
+                      {% endfor %}
+                    </ul>
+                  {% else %}
+                    <p class="harvester-list-empty">
+                      No hay cosechadores asignados a esta finca.
+                      {% if can_manage_farms %}<a href="{% url 'farm_edit' selected_farm.id %}">Asignar ahora</a>{% endif %}
+                    </p>
+                  {% endif %}
+                {% else %}
+                  <p class="harvester-list-empty">Seleccioná una finca para ver sus cosechadores.</p>
+                {% endif %}
+                {{ form.harvester.errors }}
+              </div>
+
+              <div class="cajuela-number">
+                {{ form.quantity.label_tag }}
+                {{ form.quantity }}
+                <span>Cajuelas completas</span>
+                {{ form.quantity.errors }}
+              </div>
+
+              <div class="cajuela-quarter-panel">
+                <div class="quarter-panel-head">
+                  <span>Ultima cajuela</span>
+                  <strong data-quarter-label>+0</strong>
+                </div>
+                {{ form.quarter_cajuelas }}
+                <div class="cajuela-quarter-grid" role="group" aria-label="Cuartos de la ultima cajuela">
+                  <button type="button" class="quarter-cell" data-quarter-cell aria-pressed="false">1/4</button>
+                  <button type="button" class="quarter-cell" data-quarter-cell aria-pressed="false">1/4</button>
+                  <button type="button" class="quarter-cell" data-quarter-cell aria-pressed="false">1/4</button>
+                  <button type="button" class="quarter-cell" data-quarter-cell aria-pressed="false">1/4</button>
+                </div>
+                {{ form.quarter_cajuelas.errors }}
+              </div>
+            </div>
+          </div>
+
+          <div class="harvest-entry__footer">
+            <div class="register-total-strip" aria-live="polite">
+              <span>Total</span>
+              <strong><span data-register-total>0</span> cajuelas</strong>
+            </div>
+
+            <div class="form-actions register-actions">
+              <button type="button" class="btn ghost" id="harvest-cancel-btn" data-register-close>Cancelar</button>
+              <button class="btn primary" type="submit">Guardar cosecha</button>
+            </div>
+          </div>
+        </div>
+
+      </form>
     </section>
-  {% else %}
-    <section class="wizard">
-      <ul class="stepper">
-        {% for item in steps %}
-          <li class="step {% if item.number == step %}active{% elif item.done %}done{% endif %}">
-            <span class="step-number">{{ item.number }}</span>
-            {{ item.label }}
-          </li>
-        {% endfor %}
-      </ul>
 
-      <div class="wizard-body">
-        <article class="panel">
-          <h2>Paso {{ step }}: {{ current_label }}</h2>
-          <form method="post" action="?mode=day&step={{ step }}">
-            {% csrf_token %}
-            <input type="hidden" name="step" value="{{ step }}">
-            {{ form.non_field_errors }}
-            <div class="form-grid">
-              {% if step == "1" %}
-                <div class="field">
-                  {{ form.report_date.label_tag }}
-                  {{ form.report_date }}
-                  {{ form.report_date.errors }}
-                </div>
-              {% elif step == "2" %}
-                <div class="field field--full">
-                  {{ form.farm.label_tag }}
-                  {{ form.farm }}
-                  <div class="field-help">Se selecciona la finca mas cercana por defecto.</div>
-                  {{ form.farm.errors }}
-                </div>
-              {% else %}
-                <div class="field field--full">
-                  {{ form.quantity.label_tag }}
-                  <div class="quantity-wheel">
-                    <div class="wheel-dial" data-quantity-dial>
-                      <div class="wheel-center">
-                        <span class="wheel-value" data-quantity-value>{{ quantity_value|default:"0" }}</span>
-                        <span class="wheel-unit">Cajuelas</span>
-                      </div>
-                      <div class="wheel-needle"></div>
-                    </div>
-                    <div class="wheel-slider">
-                      {{ form.quantity }}
-                    </div>
-                  </div>
-                  {{ form.quantity.errors }}
+    {% if day_reports %}
+      <section class="harvest-recent">
+        <div class="section-head">
+          <div>
+            <h2>Guardado para el dia</h2>
+            <p class="muted">{{ report_date_value|date:"d/m/Y" }}{% if selected_farm %} · {{ selected_farm.name }}{% endif %}</p>
+          </div>
+          <div class="harvest-recent__totals">
+            <span>Total del dia</span>
+            <strong>{{ day_total|floatformat:2 }} cajuelas</strong>
+          </div>
+        </div>
+        <div class="recent-report-list">
+          {% for report in day_reports %}
+            <article class="recent-report">
+              <span>{{ report.created_at|date:"H:i" }}</span>
+              <strong>{{ report.quantity|floatformat:2 }} cajuelas</strong>
+              <span>{{ report.created_by|default:"" }}</span>
+            </article>
+          {% endfor %}
+        </div>
+
+        <div class="receiver-invoice-row">
+          {% if receiver_invoice %}
+            <div class="receiver-invoice-card">
+              <div class="receiver-invoice-card__head">
+                <span class="receiver-invoice-card__eyebrow">Factura del recibidor</span>
+                <strong>{{ receiver_invoice.quantity_received|floatformat:2 }} cajuelas{% if receiver_invoice.receiver_name %} · {{ receiver_invoice.receiver_name }}{% endif %}</strong>
+              </div>
+              {% if receiver_diff is not None %}
+                <div class="receiver-invoice-card__diff {% if receiver_diff < 0 %}is-loss{% elif receiver_diff > 0 %}is-gain{% else %}is-match{% endif %}">
+                  {% if receiver_diff < 0 %}
+                    Faltan {{ receiver_diff|stringformat:"+.2f" }} cajuelas vs registro
+                  {% elif receiver_diff > 0 %}
+                    Sobran +{{ receiver_diff|floatformat:2 }} cajuelas vs registro
+                  {% else %}
+                    Coincide con el registro del dia
+                  {% endif %}
                 </div>
               {% endif %}
+              <div class="receiver-invoice-card__actions">
+                <a class="link" href="{{ receiver_invoice.invoice_file.url }}" target="_blank" rel="noreferrer">Ver factura</a>
+                <button class="btn ghost" type="button" data-open-invoice-modal>Reemplazar</button>
+              </div>
+            </div>
+          {% else %}
+            <button class="btn primary" type="button" data-open-invoice-modal>
+              Subir factura del recibidor
+            </button>
+            <p class="muted">Foto o PDF de la factura del beneficio que recibe el cafe del dia.</p>
+          {% endif %}
+        </div>
+      </section>
+
+      <div class="modal" id="receiver-invoice-modal" role="dialog" aria-modal="true" aria-labelledby="receiver-invoice-modal-title">
+        <div class="modal-backdrop" data-close-invoice-modal></div>
+        <div class="modal-card receiver-invoice-modal-card">
+          <div class="section-head">
+            <div>
+              <h2 id="receiver-invoice-modal-title">Factura del recibidor</h2>
+              <p class="muted">{{ report_date_value|date:"d/m/Y" }}{% if selected_farm %} · {{ selected_farm.name }}{% endif %} · registrado: {{ day_total|floatformat:2 }} cajuelas</p>
+            </div>
+            <button class="modal-close" type="button" data-close-invoice-modal aria-label="Cerrar">&times;</button>
+          </div>
+          <form method="post" action="{% url 'harvest_receiver_invoice_upload' %}" enctype="multipart/form-data" class="form-card">
+            {% csrf_token %}
+            <input type="hidden" name="farm" value="{{ selected_farm.id }}">
+            <input type="hidden" name="report_date" value="{{ report_date_value|date:'Y-m-d' }}">
+            {{ receiver_invoice_form.non_field_errors }}
+            <div class="form-grid">
+              <div class="field field--full">
+                {{ receiver_invoice_form.receiver_name.label_tag }}
+                {{ receiver_invoice_form.receiver_name }}
+                {{ receiver_invoice_form.receiver_name.errors }}
+              </div>
+              <div class="field field--full">
+                {{ receiver_invoice_form.quantity_received.label_tag }}
+                {{ receiver_invoice_form.quantity_received }}
+                <p class="field-help">Para comparar contra {{ day_total|floatformat:2 }} cajuelas registradas y detectar perdida.</p>
+                {{ receiver_invoice_form.quantity_received.errors }}
+              </div>
+              <div class="field field--full">
+                {{ receiver_invoice_form.invoice_file.label_tag }}
+                {{ receiver_invoice_form.invoice_file }}
+                {{ receiver_invoice_form.invoice_file.errors }}
+              </div>
+              <div class="field field--full">
+                {{ receiver_invoice_form.notes.label_tag }}
+                {{ receiver_invoice_form.notes }}
+                {{ receiver_invoice_form.notes.errors }}
+              </div>
             </div>
             <div class="form-actions">
-              {% if step != "1" %}
-                <a class="btn ghost" href="?mode=day&step={{ prev_step }}">Volver</a>
-              {% endif %}
-              <button class="btn primary" type="submit">
-                {% if step == "3" %}Guardar reporte{% else %}Continuar{% endif %}
-              </button>
+              <button class="btn ghost" type="button" data-close-invoice-modal>Cancelar</button>
+              <button class="btn primary" type="submit">Guardar factura</button>
             </div>
           </form>
-        </article>
-
+        </div>
       </div>
-    </section>
-  {% endif %}
+    {% endif %}
 
-  <section class="panel harvest-chart">
-    <div class="section-head">
-      <h2>Grafica de cosecha</h2>
-      <span class="pill">{{ chart_points|length }}</span>
-    </div>
-    <div class="chart-wrapper">
-      <svg id="harvest-chart" viewBox="0 0 640 240" role="img" aria-label="Grafica de cosecha"></svg>
-      <div id="harvest-chart-axis" class="chart-axis"></div>
-      <div id="harvest-chart-empty" class="chart-empty">Sin reportes para graficar.</div>
-    </div>
-    {{ chart_points|json_script:"harvest-chart-data" }}
+    <section class="panel harvest-chart">
+      <div class="section-head">
+        <div>
+          <h2>Resumen de cosecha</h2>
+          <p id="harvest-chart-caption" class="muted">Vista semanal por defecto.</p>
+        </div>
+        <div class="section-actions">
+          <span id="harvest-chart-count" class="pill">{{ chart_points|length }}</span>
+          <div class="view-toggle" role="tablist" aria-label="Agrupacion del grafico de cosecha">
+            <button class="view-option" type="button" data-harvest-granularity="day">Diario</button>
+            <button class="view-option is-active" type="button" data-harvest-granularity="week">Semanal</button>
+            <button class="view-option" type="button" data-harvest-granularity="month">Mensual</button>
+            <button class="view-option" type="button" data-harvest-granularity="year">Anual</button>
+          </div>
+        </div>
+      </div>
+      <div class="chart-wrapper">
+        <div class="chart-scroll">
+          <svg id="harvest-chart" viewBox="0 0 640 280" role="img" aria-label="Grafica de cosecha"></svg>
+        </div>
+        <div id="harvest-chart-empty" class="chart-empty">Sin reportes para graficar.</div>
+      </div>
+      <div id="harvest-chart-summary" class="chart-summary" hidden>
+        <span id="harvest-chart-total" class="pill pill--soft"></span>
+        <span id="harvest-chart-average" class="pill pill--ghost"></span>
+      </div>
+      {{ chart_points|json_script:"harvest-chart-data" }}
+    </section>
+
   </section>
 
-  {% if mode == "day" and step == "2" %}
-    {{ farms_geo|json_script:"farms-geo-data" }}
-    <div id="harvest-form-state" data-keep-selection="{% if keep_farm_selection %}1{% else %}0{% endif %}"></div>
-    <script src="{% static 'fincas/harvest_geo.js' %}" defer></script>
+  {% if quickreg_qr_url %}
+    <div class="modal" id="harvester-qr-modal" role="dialog" aria-modal="true" aria-labelledby="harvester-qr-title">
+      <div class="modal-backdrop" data-close-qr-modal></div>
+      <div class="modal-card harvester-qr-modal-card">
+        <div class="section-head">
+          <div>
+            <h2 id="harvester-qr-title">Registro rapido</h2>
+            <p class="muted">El peon escanea con la camara para unirse a {{ selected_farm.name }}.</p>
+          </div>
+          <button class="modal-close" type="button" data-close-qr-modal aria-label="Cerrar">&times;</button>
+        </div>
+        <div class="harvester-qr-body">
+          <div class="harvester-qr-canvas-wrap">
+            <canvas id="harvester-qr-canvas" data-qr-url="{{ quickreg_qr_url }}"></canvas>
+          </div>
+          <p class="harvester-qr-url" id="harvester-qr-url-text">{{ quickreg_qr_url }}</p>
+          <div class="form-actions">
+            <button class="btn ghost" type="button" data-close-qr-modal>Cerrar</button>
+            <button class="btn primary" type="button" id="harvester-qr-copy-btn">Copiar enlace</button>
+          </div>
+        </div>
+      </div>
+    </div>
   {% endif %}
-  {% if mode == "counter" and counter_step == "start" %}
-    {{ farms_geo|json_script:"farms-geo-data" }}
-    <div id="harvest-form-state" data-keep-selection="{% if keep_farm_selection %}1{% else %}0{% endif %}"></div>
-    <script src="{% static 'fincas/harvest_geo.js' %}" defer></script>
-  {% endif %}
-  {% if mode == "day" and step == "3" %}
-    <script src="{% static 'fincas/harvest_quantity.js' %}" defer></script>
-  {% endif %}
-  {% if mode == "counter" and counter_step == "assign" %}
-    <script src="{% static 'fincas/harvest_counter.js' %}" defer></script>
-  {% endif %}
+
+  {{ farms_geo|json_script:"register-farms-geo-data" }}
+  <div
+    id="register-geo-state"
+    data-auto-nearest="{% if selected_farm %}0{% else %}1{% endif %}"
+    hidden
+  ></div>
+  <script src="{% static 'fincas/harvest_counter.js' %}" defer></script>
   <script src="{% static 'fincas/harvest_chart.js' %}" defer></script>
+  {% if quickreg_qr_url %}
+    <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js" defer></script>
+  {% endif %}
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      var openBtn = document.getElementById("harvest-open-btn");
+      var entry = document.getElementById("harvest-entry");
+      var backdrop = document.getElementById("harvest-entry-backdrop");
+      var status = document.getElementById("harvest-bar-status");
+      var copy = document.getElementById("harvest-bar-copy");
+      var form = document.querySelector("[data-register-form]");
+      var bar = form ? form.querySelector("[data-harvest-bar]") : null;
+      var closeButtons = form ? Array.from(form.querySelectorAll("[data-register-close]")) : [];
+      var wholeInput = form ? form.querySelector("[data-register-whole]") : null;
+      var quarterInput = form ? form.querySelector("[data-register-quarters]") : null;
+      var quarterLabel = form ? form.querySelector("[data-quarter-label]") : null;
+      var totalLabel = form ? form.querySelector("[data-register-total]") : null;
+      var quarterCells = form ? Array.from(form.querySelectorAll("[data-quarter-cell]")) : [];
+      var harvesterInput = form ? form.querySelector("[data-register-harvester]") : null;
+      var harvesterLabel = form ? form.querySelector("[data-harvester-selected-label]") : null;
+      var harvesterCells = form ? Array.from(form.querySelectorAll("[data-harvester-cell]")) : [];
+      var openLabel = openBtn.dataset.openLabel || "Registrar cosecha";
+      var activeLabel = openBtn.dataset.activeLabel || "Registrando...";
+      var confirmMessage = openBtn.dataset.confirmMessage || "Quieres cancelar este registro?";
+
+      function syncBarState(isOpen) {
+        openBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+        openBtn.textContent = isOpen ? activeLabel : openLabel;
+        openBtn.classList.toggle("btn-danger-soft", isOpen);
+        if (status) {
+          status.textContent = isOpen ? "Registro en progreso" : "Listo para iniciar";
+          status.classList.toggle("is-active", isOpen);
+        }
+        if (copy) {
+          copy.textContent = isOpen
+            ? "El registro esta abierto. Revisa cosechador, cantidad y cuartos antes de guardar."
+            : "Selecciona finca, fecha y abre el panel para registrar cajuelas.";
+        }
+      }
+
+      function resetDraftState() {
+        if (!form) {
+          return;
+        }
+        form.reset();
+        if (wholeInput) {
+          wholeInput.value = "0";
+        }
+        if (quarterInput) {
+          quarterInput.value = "0.00";
+        }
+        if (quarterLabel) {
+          quarterLabel.textContent = "+0";
+        }
+        if (totalLabel) {
+          totalLabel.textContent = "0";
+        }
+        quarterCells.forEach(function (cell) {
+          cell.classList.remove("is-selected");
+          cell.setAttribute("aria-pressed", "false");
+        });
+        if (harvesterInput) {
+          harvesterInput.value = "";
+        }
+        if (harvesterLabel) {
+          harvesterLabel.textContent = "Sin asignar";
+        }
+        harvesterCells.forEach(function (cell) {
+          cell.classList.remove("is-selected");
+          cell.setAttribute("aria-pressed", "false");
+        });
+      }
+
+      function syncPanelOffset() {
+        if (!entry) {
+          return;
+        }
+        if (window.innerWidth <= 900) {
+          entry.style.removeProperty("--harvest-entry-top");
+          return;
+        }
+        var rect = bar ? bar.getBoundingClientRect() : { bottom: 96 };
+        var minTop = 92;
+        var maxTop = Math.max(minTop, window.innerHeight - 720);
+        var topOffset = Math.min(maxTop, Math.max(minTop, Math.round(rect.bottom + 12)));
+        entry.style.setProperty("--harvest-entry-top", topOffset + "px");
+      }
+
+      function open() {
+        syncPanelOffset();
+        entry.hidden = false;
+        entry.classList.add("is-open");
+        if (backdrop) {
+          backdrop.hidden = false;
+        }
+        document.body.classList.add("modal-open");
+        syncBarState(true);
+        window.requestAnimationFrame(function () {
+          entry.focus();
+        });
+      }
+
+      function close() {
+        entry.classList.remove("is-open");
+        entry.hidden = true;
+        if (backdrop) {
+          backdrop.hidden = true;
+        }
+        document.body.classList.remove("modal-open");
+        syncBarState(false);
+      }
+
+      function requestClose() {
+        if (window.confirm(confirmMessage)) {
+          resetDraftState();
+          close();
+        }
+      }
+
+      openBtn.addEventListener("click", function () {
+        if (entry.hidden) {
+          open();
+          return;
+        }
+        requestClose();
+      });
+      closeButtons.forEach(function (button) {
+        button.addEventListener("click", requestClose);
+      });
+      if (backdrop) {
+        backdrop.addEventListener("click", requestClose);
+      }
+      document.addEventListener("keydown", function (event) {
+        if (event.key !== "Escape" || entry.hidden) return;
+        if (document.querySelector("#harvester-qr-modal.is-open, #receiver-invoice-modal.is-open")) return;
+        event.preventDefault();
+        requestClose();
+      });
+      window.addEventListener("resize", syncPanelOffset);
+
+      if (entry.hidden) {
+        syncBarState(false);
+      } else {
+        syncPanelOffset();
+        if (backdrop) {
+          backdrop.hidden = false;
+        }
+        document.body.classList.add("modal-open");
+        syncBarState(true);
+      }
+
+      // QR modal for quick harvester registration
+      var qrModal = document.getElementById("harvester-qr-modal");
+      if (qrModal) {
+        var qrCanvas = document.getElementById("harvester-qr-canvas");
+        var qrUrl = qrCanvas ? qrCanvas.dataset.qrUrl : "";
+        var qrRendered = false;
+        function ensureQrRendered() {
+          if (qrRendered || !qrCanvas || !qrUrl || typeof QRCode === "undefined") return;
+          QRCode.toCanvas(qrCanvas, qrUrl, { width: 260, margin: 1 }, function (err) {
+            if (err) console.error(err);
+            else qrRendered = true;
+          });
+        }
+        function openQrModal() {
+          qrModal.classList.add("is-open");
+          document.body.classList.add("modal-open");
+          if (typeof QRCode === "undefined") {
+            // qrcode lib not yet loaded — wait and try again
+            var tries = 0;
+            var interval = setInterval(function () {
+              tries++;
+              if (typeof QRCode !== "undefined") {
+                clearInterval(interval);
+                ensureQrRendered();
+              } else if (tries > 40) {
+                clearInterval(interval);
+              }
+            }, 100);
+          } else {
+            ensureQrRendered();
+          }
+        }
+        function closeQrModal() {
+          qrModal.classList.remove("is-open");
+          if (entry && entry.hidden && !document.querySelector(".modal.is-open")) {
+            document.body.classList.remove("modal-open");
+          }
+        }
+        document.querySelectorAll("[data-open-qr-modal]").forEach(function (btn) {
+          btn.addEventListener("click", openQrModal);
+        });
+        qrModal.querySelectorAll("[data-close-qr-modal]").forEach(function (el) {
+          el.addEventListener("click", closeQrModal);
+        });
+        document.addEventListener("keydown", function (event) {
+          if (event.key === "Escape" && qrModal.classList.contains("is-open")) {
+            closeQrModal();
+          }
+        });
+        var copyBtn = document.getElementById("harvester-qr-copy-btn");
+        if (copyBtn) {
+          copyBtn.addEventListener("click", function () {
+            navigator.clipboard.writeText(qrUrl).then(function () {
+              var original = copyBtn.textContent;
+              copyBtn.textContent = "Copiado!";
+              setTimeout(function () { copyBtn.textContent = original; }, 1800);
+            }).catch(function () {
+              copyBtn.textContent = "Error al copiar";
+            });
+          });
+        }
+      }
+
+      // Receiver invoice modal
+      var invoiceModal = document.getElementById("receiver-invoice-modal");
+      if (invoiceModal) {
+        function openInvoiceModal() {
+          invoiceModal.classList.add("is-open");
+          document.body.classList.add("modal-open");
+        }
+        function closeInvoiceModal() {
+          invoiceModal.classList.remove("is-open");
+          if (entry && entry.hidden) {
+            document.body.classList.remove("modal-open");
+          }
+        }
+        document.querySelectorAll("[data-open-invoice-modal]").forEach(function (btn) {
+          btn.addEventListener("click", openInvoiceModal);
+        });
+        invoiceModal.querySelectorAll("[data-close-invoice-modal]").forEach(function (el) {
+          el.addEventListener("click", closeInvoiceModal);
+        });
+        if (new URLSearchParams(window.location.search).get("invoice_error") === "1") {
+          openInvoiceModal();
+        }
+        document.addEventListener("keydown", function (event) {
+          if (event.key === "Escape" && invoiceModal.classList.contains("is-open")) {
+            closeInvoiceModal();
+          }
+        });
+      }
+    });
+  </script>
 {% endblock %}

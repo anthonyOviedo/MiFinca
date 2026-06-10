@@ -10,7 +10,7 @@ function shouldIgnoreClick(target) {
 }
 
 function initFarmCards() {
-  document.querySelectorAll(".farm-card.is-clickable").forEach((card) => {
+  document.querySelectorAll(".farm-card.is-clickable, .farm-list-row.is-clickable").forEach((card) => {
     const href = card.dataset.href;
     if (!href) {
       return;

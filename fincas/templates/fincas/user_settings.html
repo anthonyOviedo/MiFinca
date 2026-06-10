@@ -1,14 +1,7 @@
 {% extends 'fincas/base.html' %}
-{% load static %}
+{% load static fincas_user %}
 
 {% block content %}
-  <section class="page-head">
-    <div>
-      <h1>{{ title }}</h1>
-      <p>Actualiza tu correo, WhatsApp y foto de perfil.</p>
-    </div>
-    <a class="btn ghost" href="{% url 'farm_list' %}">Volver</a>
-  </section>
 
   <form method="post" class="form-card" enctype="multipart/form-data">
     {% csrf_token %}
@@ -26,20 +19,22 @@
       </div>
       <div class="field field--full">
         <label>Foto de perfil</label>
+        {% with profile.avatar|file_url_if_exists as avatar_url %}
         <div
           class="avatar-uploader"
           data-avatar-preview
           role="button"
           tabindex="0"
           aria-label="Seleccionar foto de perfil"
-          data-initial-src="{% if profile and profile.avatar %}{{ profile.avatar.url }}{% endif %}"
+          data-initial-src="{{ avatar_url }}"
         >
-          {% if profile and profile.avatar %}
-            <img src="{{ profile.avatar.url }}" alt="Avatar actual">
+          {% if avatar_url %}
+            <img src="{{ avatar_url }}" alt="Avatar actual">
           {% else %}
             <span class="avatar-placeholder">Sin foto</span>
           {% endif %}
         </div>
+        {% endwith %}
         <div class="avatar-actions">
           <label class="btn small ghost" for="{{ form.avatar.id_for_label }}">Subir imagen</label>
           <span class="muted" data-avatar-filename>Ningun archivo seleccionado</span>
@@ -51,6 +46,65 @@
         </div>
         {{ form.avatar.errors }}
       </div>
+      {% if form.supports_local_password %}
+        <div class="field field--full" id="password-toggle-row">
+          <button type="button" class="btn small ghost" id="password-toggle-btn" aria-expanded="false">
+            Cambiar contraseña
+          </button>
+        </div>
+        <div
+          id="password-section"
+          class="field field--full"
+          style="display:{% if form.current_password.errors or form.password1.errors or form.password2.errors %}contents{% else %}none{% endif %};"
+        >
+          <div class="form-grid" style="width:100%;">
+            <div class="field">
+              {{ form.current_password.label_tag }}
+              {{ form.current_password }}
+              {{ form.current_password.errors }}
+            </div>
+            <div class="field">
+              {{ form.password1.label_tag }}
+              {{ form.password1 }}
+              {{ form.password1.errors }}
+            </div>
+            <div class="field">
+              {{ form.password2.label_tag }}
+              {{ form.password2 }}
+              {{ form.password2.errors }}
+            </div>
+          </div>
+        </div>
+      {% else %}
+        <div class="field field--full">
+          <label>Clave</label>
+          <p class="muted">Esta cuenta usa SSO. El cambio de clave se hace en Authentik.</p>
+        </div>
+      {% endif %}
+      <div class="field field--full">
+        <label>Tema de la app</label>
+        <div class="theme-settings" data-theme-settings>
+          <div class="theme-settings__options" role="group" aria-label="Seleccion de tema">
+            <button class="theme-option" type="button" data-theme-option="auto" aria-pressed="false">
+              <span class="theme-option__title">Automático</span>
+              <span class="theme-option__copy">Sigue la preferencia del sistema operativo.</span>
+            </button>
+            <button class="theme-option" type="button" data-theme-option="claro" aria-pressed="false">
+              <span class="theme-option__title">Claro</span>
+              <span class="theme-option__copy">Superficie limpia para trabajo diario.</span>
+            </button>
+            <button class="theme-option" type="button" data-theme-option="oscuro" aria-pressed="false">
+              <span class="theme-option__title">Oscuro</span>
+              <span class="theme-option__copy">Contraste suave para sesiones largas.</span>
+            </button>
+          </div>
+          <p class="muted">
+            Tema actual:
+            <strong data-theme-summary>Claro</strong>.
+            Se guarda en este navegador.
+          </p>
+        </div>
+      </div>
     </div>
     <div class="form-actions">
       <button class="btn primary" type="submit">Guardar</button>
@@ -58,4 +112,36 @@
     </div>
   </form>
   <script src="{% static 'fincas/avatar_upload.js' %}" defer></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      var btn = document.getElementById("password-toggle-btn");
+      var section = document.getElementById("password-section");
+      if (!btn || !section) return;
+      var inputs = section.querySelectorAll("input");
+
+      function openSection() {
+        section.style.display = "contents";
+        inputs.forEach(function (inp) { inp.disabled = false; });
+        btn.textContent = "Cancelar cambio de contraseña";
+        btn.setAttribute("aria-expanded", "true");
+        inputs[0] && inputs[0].focus();
+      }
+      function closeSection() {
+        section.style.display = "none";
+        inputs.forEach(function (inp) { inp.disabled = true; inp.value = ""; });
+        btn.textContent = "Cambiar contraseña";
+        btn.setAttribute("aria-expanded", "false");
+      }
+
+      if (section.style.display !== "none") {
+        openSection();
+      } else {
+        closeSection();
+      }
+
+      btn.addEventListener("click", function () {
+        if (section.style.display === "none") { openSection(); } else { closeSection(); }
+      });
+    });
+  </script>
 {% endblock %}

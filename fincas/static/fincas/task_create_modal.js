@@ -1,3 +1,9 @@
+function nextWeekDateString() {
+  const d = new Date();
+  d.setDate(d.getDate() + 7);
+  return d.toISOString().slice(0, 10);
+}
+
 function initTaskCreateModal() {
   const modal = document.getElementById("task-create-modal");
   if (!modal) {
@@ -7,6 +13,7 @@ function initTaskCreateModal() {
   const form = document.getElementById("task-create-form");
   const titleInput = document.getElementById("task-create-title");
   const farmSelect = document.getElementById("task-create-farm");
+  const assignedSelect = document.getElementById("task-create-assigned");
   const dueInput = document.getElementById("task-create-due-date");
   const scheduledInput = document.getElementById("task-create-scheduled-date");
   const scheduledDatesInput = document.getElementById("task-create-scheduled-dates");
@@ -14,14 +21,7 @@ function initTaskCreateModal() {
   const submitButton = document.getElementById("task-create-submit");
   const scheduleSummary = document.getElementById("task-create-schedule-summary");
 
-  function getCookie(name) {
-    const value = `; ${document.cookie}`;
-    const parts = value.split(`; ${name}=`);
-    if (parts.length === 2) {
-      return parts.pop().split(";").shift();
-    }
-    return "";
-  }
+  var getCookie = window.MiFincaUtils.getCookie;
 
   function setError(message) {
     if (!errorBox) {
@@ -33,6 +33,9 @@ function initTaskCreateModal() {
   function resetForm() {
     if (form) {
       form.reset();
+    }
+    if (dueInput) {
+      dueInput.value = nextWeekDateString();
     }
     if (scheduledInput) {
       scheduledInput.value = "";
@@ -50,6 +53,7 @@ function initTaskCreateModal() {
   function openModal(data = {}) {
     resetForm();
     const farmId = data.farmId || "";
+    const assignedId = data.assignedId || "";
     const scheduledDate = data.scheduledDate || "";
     let scheduledDates = data.scheduledDates || [];
     if (typeof scheduledDates === "string") {
@@ -63,6 +67,12 @@ function initTaskCreateModal() {
     }
     if (farmSelect && farmId) {
       farmSelect.value = farmId;
+    }
+    if (assignedSelect && assignedId) {
+      assignedSelect.value = assignedId;
+    }
+    if (dueInput && !dueInput.value) {
+      dueInput.value = nextWeekDateString();
     }
     if (scheduledDates.length > 1 && scheduledDatesInput) {
       scheduledDatesInput.value = scheduledDates.join(",");
@@ -116,6 +126,9 @@ function initTaskCreateModal() {
         submitButton.disabled = true;
       }
       const formData = new FormData(form);
+      const toast = window.MiFincaUtils && window.MiFincaUtils.showToast
+        ? window.MiFincaUtils.showToast({ message: "Creando tarea...", spinner: true })
+        : null;
       fetch(form.action, {
         method: "POST",
         headers: {
@@ -146,10 +159,15 @@ function initTaskCreateModal() {
           return response.json();
         })
         .then(() => {
+          if (toast) toast.update({ message: "Tarea creada.", kind: "success", spinner: false, duration: 1500 });
           closeModal();
           window.location.reload();
         })
         .catch(() => {
+          if (toast) {
+            const msg = errorBox && errorBox.textContent ? errorBox.textContent : "No se pudo crear la tarea.";
+            toast.update({ message: msg, kind: "error", spinner: false, duration: 3500 });
+          }
           if (!errorBox || errorBox.textContent) {
             return;
           }

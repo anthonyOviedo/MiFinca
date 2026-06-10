@@ -1,23 +1,11 @@
-function getCookieValue(name) {
-  if (!document.cookie) {
-    return null;
-  }
-  const cookies = document.cookie.split(";");
-  for (let i = 0; i < cookies.length; i += 1) {
-    const cookie = cookies[i].trim();
-    if (cookie.startsWith(name + "=")) {
-      return decodeURIComponent(cookie.substring(name.length + 1));
-    }
-  }
-  return null;
-}
+var getCookieValue = window.MiFincaUtils.getCookie;
 
-function updateEmptySlot(zone, message) {
+function updateEmptySlot(zone) {
   if (!zone) {
     return;
   }
   const hasTasks = zone.querySelector(".task-item");
-  const empty = zone.querySelector(".empty-slot");
+  const empty = zone.querySelector(".week-empty");
   if (hasTasks) {
     if (empty) {
       empty.remove();
@@ -25,37 +13,15 @@ function updateEmptySlot(zone, message) {
     return;
   }
   if (!empty) {
-    const slot = document.createElement("div");
-    slot.className = "empty-slot";
-    slot.textContent = message;
-    zone.appendChild(slot);
-  }
-}
-
-function updateWeekCounts() {
-  document.querySelectorAll(".day-card").forEach((card) => {
-    const zone = card.querySelector(".day-body");
-    const count = zone ? zone.querySelectorAll(".task-item").length : 0;
-    const pill = card.querySelector(".day-actions .pill");
-    if (pill) {
-      pill.textContent = count;
-    }
-    updateEmptySlot(zone, "Sin tareas");
-  });
-
-  const noDateZone = document.querySelector(".no-date-body");
-  if (noDateZone) {
-    const count = noDateZone.querySelectorAll(".task-item").length;
-    const pill = document.querySelector(".no-date .section-head .pill");
-    if (pill) {
-      pill.textContent = count;
-    }
-    updateEmptySlot(noDateZone, "Sin tareas sin fecha");
+    const span = document.createElement("span");
+    span.className = "week-empty";
+    span.textContent = "Libre";
+    zone.appendChild(span);
   }
 }
 
 function initWeekDrag() {
-  const grid = document.querySelector(".week-grid");
+  const grid = document.querySelector(".week-desktop");
   if (!grid || grid.dataset.canMove !== "true") {
     return;
   }
@@ -116,8 +82,12 @@ function initWeekDrag() {
           return response.json();
         })
         .then(() => {
+          const prevZone = dragged.closest("[data-dropzone]");
           zone.prepend(dragged);
-          updateWeekCounts();
+          if (prevZone && prevZone !== zone) {
+            updateEmptySlot(prevZone);
+          }
+          updateEmptySlot(zone);
         })
         .catch(() => {
           window.alert("No se pudo agendar la tarea.");
@@ -127,8 +97,6 @@ function initWeekDrag() {
         });
     });
   });
-
-  updateWeekCounts();
 }
 
 document.addEventListener("DOMContentLoaded", initWeekDrag);

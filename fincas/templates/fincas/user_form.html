@@ -1,5 +1,5 @@
 {% extends 'fincas/base.html' %}
-{% load static %}
+{% load static fincas_user %}
 
 {% block content %}
   <section class="page-head">
@@ -18,20 +18,22 @@
         {% if field.name == "avatar" %}
           <div class="field field--full">
             <label>Foto de perfil</label>
+            {% with target_profile.avatar|file_url_if_exists as avatar_url %}
             <div
               class="avatar-uploader"
               data-avatar-preview
               role="button"
               tabindex="0"
               aria-label="Seleccionar foto de perfil"
-              data-initial-src="{% if target_profile and target_profile.avatar %}{{ target_profile.avatar.url }}{% endif %}"
+              data-initial-src="{{ avatar_url }}"
             >
-              {% if target_profile and target_profile.avatar %}
-                <img src="{{ target_profile.avatar.url }}" alt="Avatar actual">
+              {% if avatar_url %}
+                <img src="{{ avatar_url }}" alt="Avatar actual">
               {% else %}
                 <span class="avatar-placeholder">Sin foto</span>
               {% endif %}
             </div>
+            {% endwith %}
             <div class="avatar-actions">
               <label class="btn small ghost" for="{{ field.id_for_label }}">Subir imagen</label>
               <span class="muted" data-avatar-filename>Ningun archivo seleccionado</span>
@@ -49,6 +51,33 @@
             {% endif %}
           </div>
         {% elif field.name == "avatar_clear" %}
+        {% elif field.name == "password1" %}
+          {# Password section — only rendered once when we hit password1 #}
+          <div class="field field--full" id="password-toggle-row">
+            <button type="button" class="btn small ghost" id="password-toggle-btn" aria-expanded="false">
+              Cambiar contraseña
+            </button>
+          </div>
+          <div
+            id="password-section"
+            class="field field--full"
+            style="display:{% if form.password1.errors or form.password2.errors %}contents{% else %}none{% endif %};"
+          >
+            <div class="form-grid" style="width:100%;">
+              <div class="field">
+                {{ form.password1.label_tag }}
+                {{ form.password1 }}
+                {{ form.password1.errors }}
+              </div>
+              <div class="field">
+                {{ form.password2.label_tag }}
+                {{ form.password2 }}
+                {{ form.password2.errors }}
+              </div>
+            </div>
+          </div>
+        {% elif field.name == "password2" %}
+          {# already rendered inside password-section above #}
         {% else %}
           <div class="field">
             {{ field.label_tag }}
@@ -64,4 +93,43 @@
     </div>
   </form>
   <script src="{% static 'fincas/avatar_upload.js' %}" defer></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      var btn = document.getElementById("password-toggle-btn");
+      var section = document.getElementById("password-section");
+      if (!btn || !section) return;
+
+      var inputs = section.querySelectorAll("input");
+
+      function openSection() {
+        section.style.display = "contents";
+        inputs.forEach(function (inp) { inp.disabled = false; });
+        btn.textContent = "Cancelar cambio de contraseña";
+        btn.setAttribute("aria-expanded", "true");
+        inputs[0] && inputs[0].focus();
+      }
+
+      function closeSection() {
+        section.style.display = "none";
+        inputs.forEach(function (inp) { inp.disabled = true; inp.value = ""; });
+        btn.textContent = "Cambiar contraseña";
+        btn.setAttribute("aria-expanded", "false");
+      }
+
+      // Start: open if there are validation errors, otherwise disable inputs so they don't submit
+      if (section.style.display !== "none") {
+        openSection();
+      } else {
+        closeSection();
+      }
+
+      btn.addEventListener("click", function () {
+        if (section.style.display === "none") {
+          openSection();
+        } else {
+          closeSection();
+        }
+      });
+    });
+  </script>
 {% endblock %}

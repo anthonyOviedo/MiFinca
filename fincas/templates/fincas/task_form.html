@@ -9,7 +9,7 @@
     <a class="btn ghost" href="{% url 'task_week' %}">Volver</a>
   </section>
 
-  <form method="post" class="form-card">
+  <form method="post" class="form-card" data-submit-loading="Guardando tarea...">
     {% csrf_token %}
     {{ form.non_field_errors }}
     <div class="form-grid">

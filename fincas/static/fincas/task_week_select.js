@@ -1,5 +1,5 @@
 function initWeekSelection() {
-  const grid = document.querySelector(".week-grid");
+  const grid = document.querySelector(".week-desktop");
   const modal = document.getElementById("task-create-modal");
   if (!grid || !modal) {
     return;
@@ -10,21 +10,21 @@ function initWeekSelection() {
 
   function clearSelection() {
     selectedDates.clear();
-    grid.querySelectorAll(".day-card.is-selected").forEach((card) => {
-      card.classList.remove("is-selected");
+    grid.querySelectorAll(".week-col.is-selected").forEach((col) => {
+      col.classList.remove("is-selected");
     });
   }
 
-  function selectCard(card) {
-    if (!card) {
+  function selectCol(col) {
+    if (!col) {
       return;
     }
-    const date = card.dataset.scheduledDate;
+    const date = col.dataset.scheduledDate;
     if (!date) {
       return;
     }
-    if (!card.classList.contains("is-selected")) {
-      card.classList.add("is-selected");
+    if (!col.classList.contains("is-selected")) {
+      col.classList.add("is-selected");
     }
     selectedDates.add(date);
   }
@@ -63,14 +63,14 @@ function initWeekSelection() {
     if (isInteractive(event.target)) {
       return;
     }
-    const card = event.target.closest(".day-card");
-    if (!card) {
+    const col = event.target.closest(".week-col");
+    if (!col) {
       return;
     }
     isSelecting = true;
     grid.classList.add("is-selecting");
     clearSelection();
-    selectCard(card);
+    selectCol(col);
     event.preventDefault();
   });
 
@@ -78,11 +78,11 @@ function initWeekSelection() {
     if (!isSelecting) {
       return;
     }
-    const card = event.target.closest(".day-card");
-    if (!card) {
+    const col = event.target.closest(".week-col");
+    if (!col) {
       return;
     }
-    selectCard(card);
+    selectCol(col);
   });
 
   document.addEventListener("mouseup", () => {

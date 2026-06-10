@@ -39,7 +39,7 @@
       <thead>
         <tr>
           <th>Organizacion</th>
-          <th>Creador</th>
+          <th>Dueño</th>
           <th>Fincas</th>
           {% if can_delete_orgs %}
             <th>Acciones</th>
@@ -49,9 +49,23 @@
       <tbody>
         {% for org in organizations %}
           <tr>
-            <td>{{ org.name }}</td>
-            <td>{{ org.created_by|default:"-" }}</td>
-            <td>{{ org.farms.count }}</td>
+            <td data-label="Organizacion">{{ org.name }}</td>
+            <td data-label="Dueño">
+              {% if is_super_admin and owner_options %}
+                <form method="post" action="{% url 'organization_set_owner' org.id %}" class="org-owner-form">
+                  {% csrf_token %}
+                  <select name="owner_id" class="org-owner-select">
+                    {% for u in owner_options %}
+                      <option value="{{ u.id }}" {% if org.created_by_id == u.id %}selected{% endif %}>{{ u.username }}</option>
+                    {% endfor %}
+                  </select>
+                  <button class="btn small ghost" type="submit">Cambiar</button>
+                </form>
+              {% else %}
+                {{ org.created_by|default:"-" }}
+              {% endif %}
+            </td>
+            <td data-label="Fincas">{{ org.farms.count }}</td>
             {% if can_delete_orgs %}
               <td>
                 <div class="row-actions">
@@ -60,11 +74,9 @@
                       Gestionar fincas
                     </a>
                   {% endif %}
-                  <form method="post" action="{% url 'organization_delete' org.id %}">
+                  <form method="post" action="{% url 'organization_delete' org.id %}" data-confirm="Eliminar organizacion?">
                     {% csrf_token %}
-                    <button class="btn small danger" type="submit" onclick="return confirm('Eliminar organizacion?');">
-                      Eliminar
-                    </button>
+                    <button class="btn small danger" type="submit">Eliminar</button>
                   </form>
                 </div>
               </td>

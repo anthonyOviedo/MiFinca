@@ -1,0 +1,167 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Unirse a {{ farm.name }} · MiFinca</title>
+  <link rel="icon" type="image/png" href="{% static 'fincas/images/favicon.png' %}">
+  <link rel="stylesheet" href="{% static 'fincas/styles.css' %}">
+  <style>
+    .qr-public-wrap {
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+      background: var(--bg, #f4f6f4);
+    }
+    .qr-public-card {
+      background: var(--surface, #fff);
+      border-radius: var(--radius, 10px);
+      box-shadow: 0 4px 24px rgba(0,0,0,.1);
+      padding: 2rem 1.75rem;
+      width: 100%;
+      max-width: 400px;
+    }
+    .qr-public-logo {
+      display: block;
+      width: 56px;
+      height: 56px;
+      margin: 0 auto 1rem;
+      border-radius: 50%;
+    }
+    .qr-public-title {
+      font-size: 1.4rem;
+      font-weight: 700;
+      text-align: center;
+      margin: 0 0 .25rem;
+      color: var(--text);
+    }
+    .qr-public-sub {
+      text-align: center;
+      color: var(--muted, #888);
+      font-size: .9rem;
+      margin: 0 0 1.75rem;
+    }
+    .qr-field { margin-bottom: 1.1rem; }
+    .qr-field label {
+      display: block;
+      font-size: .8rem;
+      font-weight: 600;
+      margin-bottom: .35rem;
+      color: var(--text);
+    }
+    .qr-field input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: .65rem .8rem;
+      border: 1.5px solid var(--border, #ccc);
+      border-radius: var(--radius, 8px);
+      font-size: 1rem;
+      background: var(--bg, #f8f9f8);
+      color: var(--text);
+      transition: border-color .15s;
+    }
+    .qr-field input:focus { outline: none; border-color: var(--leaf); }
+    .qr-optional { font-size: .72rem; color: var(--muted, #999); font-weight: 400; margin-left: .3rem; }
+    .qr-error {
+      background: color-mix(in srgb, #e53e3e 12%, transparent);
+      color: #c53030;
+      border: 1px solid #feb2b2;
+      border-radius: 6px;
+      padding: .65rem .9rem;
+      font-size: .875rem;
+      margin-bottom: 1rem;
+    }
+    .qr-submit { width: 100%; padding: .8rem; font-size: 1rem; font-weight: 600; margin-top: .25rem; }
+    .qr-footer { text-align: center; font-size: .72rem; color: var(--muted, #aaa); margin-top: 1.5rem; }
+  </style>
+</head>
+<body data-theme="claro">
+  <script>
+    (function () {
+      var THEMES = ["claro", "oscuro", "noche", "carbon", "cafe"];
+      var stored = null;
+      try { stored = window.localStorage.getItem("mifinca-theme"); } catch (e) {}
+      if (THEMES.indexOf(stored) >= 0) {
+        document.body.dataset.theme = stored;
+        document.documentElement.dataset.theme = stored;
+      }
+    })();
+  </script>
+  <div class="qr-public-wrap">
+    <div class="qr-public-card">
+      <img class="qr-public-logo" src="{% static 'fincas/images/favicon.png' %}" alt="MiFinca">
+      <h1 class="qr-public-title">{{ farm.name }}</h1>
+      {% if farm.organization %}
+        <p class="qr-public-sub">Regístrate para unirte a <strong>{{ farm.organization.name }}</strong></p>
+      {% else %}
+        <p class="qr-public-sub">Regístrate para unirte a esta finca</p>
+      {% endif %}
+
+      {% if error %}
+        <div class="qr-error">{{ error }}</div>
+      {% endif %}
+
+      <form method="post" novalidate>
+        {% csrf_token %}
+
+        <div class="qr-field">
+          <label for="username">Nombre de usuario <span style="color:#e53e3e">*</span></label>
+          <input
+            id="username"
+            name="username"
+            type="text"
+            required
+            autocomplete="username"
+            placeholder="ej. juan123"
+            value="{{ request.POST.username|default:'' }}"
+          >
+        </div>
+
+        <div class="qr-field">
+          <label for="first_name">Nombre <span class="qr-optional">(opcional)</span></label>
+          <input
+            id="first_name"
+            name="first_name"
+            type="text"
+            autocomplete="given-name"
+            placeholder="Juan"
+            value="{{ request.POST.first_name|default:'' }}"
+          >
+        </div>
+
+        <div class="qr-field">
+          <label for="last_name">Apellido <span class="qr-optional">(opcional)</span></label>
+          <input
+            id="last_name"
+            name="last_name"
+            type="text"
+            autocomplete="family-name"
+            placeholder="Pérez"
+            value="{{ request.POST.last_name|default:'' }}"
+          >
+        </div>
+
+        <div class="qr-field">
+          <label for="whatsapp">WhatsApp <span class="qr-optional">(opcional)</span></label>
+          <input
+            id="whatsapp"
+            name="whatsapp"
+            type="tel"
+            autocomplete="tel"
+            placeholder="+506 8888-8888"
+            value="{{ request.POST.whatsapp|default:'' }}"
+          >
+        </div>
+
+        <button class="btn primary qr-submit" type="submit">Unirme a la finca</button>
+      </form>
+
+      <p class="qr-footer">MiFinca · Sistema de gestión agrícola</p>
+    </div>
+  </div>
+</body>
+</html>

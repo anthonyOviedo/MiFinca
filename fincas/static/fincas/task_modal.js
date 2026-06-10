@@ -5,6 +5,7 @@ function shouldIgnoreTaskClick(target) {
   return Boolean(
     target.closest(
       "a, button, input, select, textarea, form, .task-delete"
+      + ", [data-kebab]"
     )
   );
 }
@@ -20,6 +21,7 @@ function initTaskModal() {
   const status = document.getElementById("task-modal-status");
   const farm = document.getElementById("task-modal-farm");
   const assigned = document.getElementById("task-modal-assigned");
+  const assignedSelect = document.getElementById("task-modal-assigned-select");
   const created = document.getElementById("task-modal-created");
   const due = document.getElementById("task-modal-due");
   const scheduled = document.getElementById("task-modal-scheduled");
@@ -33,6 +35,7 @@ function initTaskModal() {
   const completeLabel = completeButton ? completeButton.textContent : "";
 
   let currentTaskId = null;
+  let currentTaskEl = null;
 
   function clearComments() {
     if (!commentsList) {
@@ -48,14 +51,7 @@ function initTaskModal() {
     commentError.textContent = message || "";
   }
 
-  function getCookie(name) {
-    const value = `; ${document.cookie}`;
-    const parts = value.split(`; ${name}=`);
-    if (parts.length === 2) {
-      return parts.pop().split(";").shift();
-    }
-    return "";
-  }
+  var getCookie = window.MiFincaUtils.getCookie;
 
   function renderComments(comments) {
     if (!commentsList) {
@@ -134,6 +130,7 @@ function initTaskModal() {
       return;
     }
     currentTaskId = taskEl.dataset.taskId || null;
+    currentTaskEl = taskEl;
     setText(title, taskEl.dataset.taskTitle);
     setText(description, taskEl.dataset.taskDescription);
     setText(status, taskEl.dataset.taskStatus);
@@ -157,9 +154,80 @@ function initTaskModal() {
     }
     if (currentTaskId) {
       loadComments(currentTaskId);
+      loadAssignees(currentTaskId);
     } else {
       clearComments();
     }
+  }
+
+  function showAssignedText() {
+    if (assigned) assigned.hidden = false;
+    if (assignedSelect) assignedSelect.hidden = true;
+  }
+
+  function loadAssignees(taskId) {
+    if (!assignedSelect) return;
+    showAssignedText();
+    fetch(`/tareas/${taskId}/asignar/`, {
+      headers: { "X-Requested-With": "XMLHttpRequest" },
+      credentials: "same-origin",
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (!data || !data.ok || !data.can_assign) return;
+        assignedSelect.innerHTML = "";
+        const optNone = document.createElement("option");
+        optNone.value = "";
+        optNone.textContent = "Sin asignar";
+        assignedSelect.appendChild(optNone);
+        (data.users || []).forEach((u) => {
+          const opt = document.createElement("option");
+          opt.value = String(u.id);
+          opt.textContent = u.label;
+          assignedSelect.appendChild(opt);
+        });
+        assignedSelect.value = data.current_id ? String(data.current_id) : "";
+        if (assigned) assigned.hidden = true;
+        assignedSelect.hidden = false;
+      })
+      .catch(() => { /* deja el texto si falla */ });
+  }
+
+  if (assignedSelect) {
+    assignedSelect.addEventListener("change", function () {
+      if (!currentTaskId) return;
+      const value = assignedSelect.value;
+      assignedSelect.disabled = true;
+      const body = new FormData();
+      body.append("assigned_to", value);
+      fetch(`/tareas/${currentTaskId}/asignar/`, {
+        method: "POST",
+        headers: { "X-CSRFToken": getCookie("csrftoken"), "X-Requested-With": "XMLHttpRequest" },
+        credentials: "same-origin",
+        body: body,
+      })
+        .then((r) => r.json())
+        .then((data) => {
+          if (!data || !data.ok) throw new Error((data && data.error) || "Error");
+          const label = data.assigned_label || "-";
+          setText(assigned, label);
+          // Actualizar la fila de la tabla sin recargar.
+          if (currentTaskEl) {
+            currentTaskEl.dataset.taskAssigned = label;
+            const cell = currentTaskEl.querySelector('[data-label="Asignado"]');
+            if (cell) { cell.textContent = label; cell.setAttribute("title", label); }
+          }
+          if (window.MiFincaUtils && window.MiFincaUtils.showToast) {
+            window.MiFincaUtils.showToast({ message: "Asignado actualizado.", kind: "success", spinner: false, duration: 1200 });
+          }
+        })
+        .catch((err) => {
+          if (window.MiFincaUtils && window.MiFincaUtils.showToast) {
+            window.MiFincaUtils.showToast({ message: "No se pudo asignar: " + (err.message || ""), kind: "error", spinner: false, duration: 3000 });
+          }
+        })
+        .finally(() => { assignedSelect.disabled = false; });
+    });
   }
 
   function closeModal() {
@@ -205,6 +273,9 @@ function initTaskModal() {
       if (commentAttachment && commentAttachment.files.length) {
         formData.append("attachment", commentAttachment.files[0]);
       }
+      const toast = window.MiFincaUtils && window.MiFincaUtils.showToast
+        ? window.MiFincaUtils.showToast({ message: "Guardando comentario...", spinner: true })
+        : null;
       fetch(`/tareas/${currentTaskId}/comentarios/nuevo/`, {
         method: "POST",
         headers: {
@@ -231,9 +302,11 @@ function initTaskModal() {
             commentFilename.textContent = "";
           }
           loadComments(currentTaskId);
+          if (toast) toast.update({ message: "Comentario guardado.", kind: "success", spinner: false, duration: 1200 });
         })
         .catch(() => {
           setCommentError("No se pudo guardar el comentario.");
+          if (toast) toast.update({ message: "No se pudo guardar el comentario.", kind: "error", spinner: false, duration: 3000 });
         });
     });
   }
@@ -258,6 +331,9 @@ function initTaskModal() {
       payload.append("comment", comment.trim());
       setCommentError("");
       setCompleteBusy(true);
+      const toast = window.MiFincaUtils && window.MiFincaUtils.showToast
+        ? window.MiFincaUtils.showToast({ message: "Completando tarea...", spinner: true })
+        : null;
       fetch(`/tareas/${currentTaskId}/completar/`, {
         method: "POST",
         headers: {
@@ -274,11 +350,13 @@ function initTaskModal() {
           return response.json();
         })
         .then(() => {
+          if (toast) toast.update({ message: "Tarea completada.", kind: "success", spinner: false, duration: 1500 });
           closeModal();
           window.location.reload();
         })
         .catch(() => {
           setCommentError("No se pudo completar la tarea.");
+          if (toast) toast.update({ message: "No se pudo completar la tarea.", kind: "error", spinner: false, duration: 3500 });
         })
         .finally(() => {
           setCompleteBusy(false);

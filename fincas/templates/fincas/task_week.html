@@ -4,99 +4,165 @@
 {% block content %}
   <section class="page-head">
     <div>
-      <h1>{{ title }}</h1>
-      <p>Semana {{ start|date:"d/m/Y" }} - {{ end|date:"d/m/Y" }}</p>
-      {% if is_my_week %}
-        <span class="hint">Solo se muestran tus tareas asignadas.</span>
-      {% endif %}
-    </div>
-    <div class="page-actions">
-      <div class="week-nav">
-        <a class="btn ghost" href="?week={{ week_offset|add:'-1' }}">Semana anterior</a>
-        <a class="btn ghost" href="?week=0">Semana actual</a>
-        <a class="btn ghost" href="?week={{ week_offset|add:'1' }}">Semana siguiente</a>
-      </div>
+      <h1>Pendientes</h1>
+      <p>{{ start|date:"d/m/Y" }} – {{ end|date:"d/m/Y" }}{% if is_my_week %} · Solo mis tareas{% endif %}</p>
     </div>
   </section>
 
-  <nav class="tab-bar">
-    <a class="tab-link {% if active_tab == 'week' %}is-active{% endif %}" href="{% url 'task_week' %}">Semanal</a>
-    <a class="tab-link {% if active_tab == 'month' %}is-active{% endif %}" href="{% url 'task_month' %}">Mensual</a>
-    <a class="tab-link {% if active_tab == 'list' %}is-active{% endif %}" href="{% url 'task_list' %}">Lista</a>
-  </nav>
+  <section class="task-month-shell">
+    <nav class="calendar-mode-bar" aria-label="Vistas de pendientes">
+      <a class="calendar-mode-link" href="{% url 'task_month' %}">Mensual</a>
+      <a class="calendar-mode-link is-active" href="{% url 'task_week' %}">Semanal</a>
+      <a class="calendar-mode-link" href="{% url 'task_list' %}">Lista</a>
+    </nav>
 
-  <section class="week-grid" data-can-move="{{ can_move_tasks|yesno:'true,false' }}">
-    {% for day in days %}
-      <article
-        class="day-card"
-        style="--i: {{ forloop.counter0 }};"
-        data-scheduled-date="{{ day.date|date:'Y-m-d' }}"
-      >
-        <div class="day-head">
-          <h2>{{ day.label }}</h2>
-          <div class="day-actions">
-            <span class="pill">{{ day.tasks|length }}</span>
-            {% if can_manage_tasks %}
-              <a
-                class="icon-btn task-create-trigger"
-                href="{% url 'task_create' %}?scheduled_date={{ day.date|date:'Y-m-d' }}"
-                data-scheduled-date="{{ day.date|date:'Y-m-d' }}"
-                title="Nueva tarea"
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <line x1="12" y1="5" x2="12" y2="19" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                  <line x1="5" y1="12" x2="19" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                </svg>
-              </a>
-            {% endif %}
+    <div class="task-month-toolbar">
+      <a class="task-month-nav-btn" href="?week={{ week_offset|add:'-1' }}" aria-label="Semana anterior">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </a>
+      <div class="task-month-heading">
+        <p class="task-month-kicker">
+          Semana · <a href="?week=0" style="color:inherit;opacity:0.7;text-decoration:underline;">Hoy</a>
+        </p>
+        <h2 class="task-month-title">{{ start|date:"d/m/Y" }} – {{ end|date:"d/m/Y" }}</h2>
+      </div>
+      <a class="task-month-nav-btn" href="?week={{ week_offset|add:'1' }}" aria-label="Semana siguiente">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </a>
+    </div>
+
+    <div class="week-desktop" data-can-move="{{ can_move_tasks|yesno:'true,false' }}">
+      <div class="week-col-header">
+        {% for day in days %}
+          <div class="week-col-label {% if day.is_today %}is-today{% endif %}">
+            <span class="week-col-dayname">{{ day.label|slice:":3" }}</span>
+            <span class="week-col-daynum {% if day.is_today %}is-today-num{% endif %}">{{ day.date|date:"j" }}</span>
           </div>
-        </div>
-        <div class="day-body" data-dropzone data-scheduled-date="{{ day.date|date:'Y-m-d' }}">
-          {% for task in day.tasks %}
-            <div
-              class="mini-card task-item"
-              draggable="{{ can_move_tasks|yesno:'true,false' }}"
-              data-task-id="{{ task.id }}"
-              data-task-title="{{ task.title }}"
-              data-task-description="{{ task.description|default:'Sin descripcion' }}"
-              data-task-status="{{ task.status|default:'-' }}"
-              data-task-farm="{{ task.farm|default:'-' }}"
-              data-task-assigned="{{ task.assigned_to|default:'-' }}"
-              data-task-created="{{ task.created_at|date:'d/m/Y' }}"
-              data-task-due="{{ task.due_date|date:'d/m/Y'|default:'-' }}"
-              data-task-scheduled="{{ task.scheduled_date|date:'d/m/Y'|default:'-' }}"
-            >
+        {% endfor %}
+      </div>
+      <div class="week-col-body">
+        {% for day in days %}
+          <div
+            class="week-col {% if day.is_today %}is-today{% endif %}"
+            data-dropzone
+            data-scheduled-date="{{ day.date|date:'Y-m-d' }}"
+          >
+            <div class="week-col-add">
               {% if can_manage_tasks %}
-                <form class="task-delete" method="post" action="{% url 'task_delete' task.id %}">
-                  {% csrf_token %}
-                  <input type="hidden" name="next" value="{% url 'task_week' %}?week={{ week_offset }}">
-                  <button type="submit" aria-label="Eliminar tarea" onclick="return confirm('Eliminar tarea?');">
-                    &times;
-                  </button>
-                </form>
+                <a
+                  class="month-add task-create-trigger"
+                  href="{% url 'task_create' %}?scheduled_date={{ day.date|date:'Y-m-d' }}"
+                  data-scheduled-date="{{ day.date|date:'Y-m-d' }}"
+                  aria-label="Nueva tarea"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                  </svg>
+                </a>
               {% endif %}
-              <h3>{{ task.title }}</h3>
-              <p class="muted">Finca: {{ task.farm|default:"-" }}</p>
-              <div class="task-meta compact">
-                <span>Estado: {{ task.status|default:"-" }}</span>
-                <span>Asignado: {{ task.assigned_to|default:"-" }}</span>
-              </div>
             </div>
-          {% empty %}
-            <div class="empty-slot">Sin tareas</div>
-          {% endfor %}
-        </div>
-      </article>
-    {% endfor %}
+            {% for task in day.tasks %}
+              <div
+                class="week-task task-item"
+                draggable="{{ can_move_tasks|yesno:'true,false' }}"
+                data-task-id="{{ task.id }}"
+                data-task-title="{{ task.title }}"
+                data-task-description="{{ task.description|default:'Sin descripcion' }}"
+                data-task-status="{{ task.status|default:'-' }}"
+                data-task-farm="{{ task.farm|default:'-' }}"
+                data-task-assigned="{{ task.assigned_to|default:'-' }}"
+                data-task-created="{{ task.created_at|date:'d/m/Y' }}"
+                data-task-due="{{ task.due_date|date:'d/m/Y'|default:'-' }}"
+                data-task-scheduled="{{ task.scheduled_date|date:'d/m/Y'|default:'-' }}"
+              >
+                <span class="week-task-title">{{ task.title }}</span>
+                <span class="week-task-farm">{{ task.farm|default:"-" }}</span>
+                {% if can_manage_tasks %}
+                  <form class="task-delete" method="post" action="{% url 'task_delete' task.id %}" data-confirm="¿Eliminar esta tarea?" data-async data-async-remove="[data-task-id='{{ task.id }}']" data-async-label="Eliminando tarea..." data-async-done="Tarea eliminada.">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{% url 'task_week' %}?week={{ week_offset }}">
+                    <button type="submit" aria-label="Eliminar tarea">&times;</button>
+                  </form>
+                {% endif %}
+              </div>
+            {% empty %}
+              <span class="week-empty">Libre</span>
+            {% endfor %}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    {% comment %} Mobile agenda view {% endcomment %}
+    <div class="week-agenda">
+      {% for day in days %}
+        <article class="month-agenda-day {% if day.is_today %}is-today{% endif %} {% if not day.tasks %}is-empty{% endif %}">
+          <div class="month-agenda-head">
+            <div>
+              <p class="month-agenda-weekday">{{ day.label }}</p>
+              <h3>{{ day.date|date:"j \d\e F" }}</h3>
+            </div>
+            <div class="month-agenda-actions">
+              {% if day.tasks %}
+                <span class="month-count">{{ day.tasks|length }}</span>
+              {% endif %}
+              {% if can_manage_tasks %}
+                <a
+                  class="icon-btn task-create-trigger month-agenda-add"
+                  href="{% url 'task_create' %}?scheduled_date={{ day.date|date:'Y-m-d' }}"
+                  data-scheduled-date="{{ day.date|date:'Y-m-d' }}"
+                  title="Nueva tarea"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                  </svg>
+                </a>
+              {% endif %}
+            </div>
+          </div>
+          <div class="month-agenda-tasks">
+            {% for task in day.tasks %}
+              <div
+                class="month-agenda-task task-item"
+                data-task-id="{{ task.id }}"
+                data-task-title="{{ task.title }}"
+                data-task-description="{{ task.description|default:'Sin descripcion' }}"
+                data-task-status="{{ task.status|default:'-' }}"
+                data-task-farm="{{ task.farm|default:'-' }}"
+                data-task-assigned="{{ task.assigned_to|default:'-' }}"
+                data-task-created="{{ task.created_at|date:'d/m/Y' }}"
+                data-task-due="{{ task.due_date|date:'d/m/Y'|default:'-' }}"
+                data-task-scheduled="{{ task.scheduled_date|date:'d/m/Y'|default:'-' }}"
+              >
+                <div class="month-agenda-task-top">
+                  <strong>{{ task.title }}</strong>
+                  <span class="month-agenda-status">{{ task.status|default:"-" }}</span>
+                </div>
+                <div class="month-agenda-meta">
+                  <span>{{ task.farm|default:"-" }}</span>
+                  <span>{{ task.assigned_to|default:"-" }}</span>
+                </div>
+              </div>
+            {% empty %}
+              <div class="month-agenda-empty">Sin tareas programadas.</div>
+            {% endfor %}
+          </div>
+        </article>
+      {% endfor %}
+    </div>
   </section>
 
   {% if no_date_tasks %}
-    <section class="no-date">
-        <div class="section-head">
-          <h2>Sin fecha de realizacion</h2>
-          <span class="pill">{{ no_date_tasks|length }}</span>
-        </div>
-      <div class="mini-grid no-date-body" data-dropzone data-scheduled-date="">
+    <section class="panel" style="margin-top:1.5rem;">
+      <div class="section-head">
+        <h2>Sin fecha de realización</h2>
+        <span class="pill">{{ no_date_tasks|length }}</span>
+      </div>
+      <div class="mini-grid" data-dropzone data-scheduled-date="">
         {% for task in no_date_tasks %}
           <div
             class="mini-card task-item"
@@ -112,12 +178,10 @@
             data-task-scheduled="{{ task.scheduled_date|date:'d/m/Y'|default:'-' }}"
           >
             {% if can_manage_tasks %}
-              <form class="task-delete" method="post" action="{% url 'task_delete' task.id %}">
+              <form class="task-delete" method="post" action="{% url 'task_delete' task.id %}" data-confirm="¿Eliminar esta tarea?" data-async data-async-remove="[data-task-id='{{ task.id }}']" data-async-label="Eliminando tarea..." data-async-done="Tarea eliminada.">
                 {% csrf_token %}
                 <input type="hidden" name="next" value="{% url 'task_week' %}?week={{ week_offset }}">
-                <button type="submit" aria-label="Eliminar tarea" onclick="return confirm('Eliminar tarea?');">
-                  &times;
-                </button>
+                <button type="submit" aria-label="Eliminar tarea">&times;</button>
               </form>
             {% endif %}
             <h3>{{ task.title }}</h3>

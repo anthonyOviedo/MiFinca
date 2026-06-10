@@ -1,0 +1,102 @@
+{% extends 'fincas/base.html' %}
+{% load static %}
+
+{% block body_class %}{% endblock %}
+
+{% block content %}
+  <section class="panel">
+    <div class="section-head">
+      <h2>Registros</h2>
+      <div class="section-actions">
+        <span class="pill">{{ records|length }}</span>
+        <form class="filter-form" method="get">
+          <select id="farm-filter" name="farm" onchange="this.form.submit()">
+            <option value="">Todas</option>
+            {% for farm in farm_options %}
+              <option value="{{ farm.id }}" {% if selected_farm_id == farm.id|stringformat:"s" %}selected{% endif %}>
+                {{ farm.name }}
+              </option>
+            {% endfor %}
+          </select>
+          <noscript>
+            <button class="btn small ghost" type="submit">Filtrar</button>
+          </noscript>
+        </form>
+        {% if can_manage_farms %}
+          <a
+            class="btn primary"
+            href="{% url 'crop_record_create' %}?next={{ request.get_full_path|urlencode }}{% if selected_farm_id %}&farm_id={{ selected_farm_id }}{% endif %}"
+          >Registrar planta</a>
+        {% endif %}
+      </div>
+    </div>
+    {% if records %}
+      <div class="mini-grid">
+        {% for record in records %}
+          <div class="mini-card crop-card">
+            <div class="crop-head">
+              <h3><a class="plant-detail-link" href="{% url 'plant_detail' record.id %}">{{ record.get_category_display }} {{ record.display_name }}</a> <span class="crop-head__farm">· {{ record.farm.name }}</span></h3>
+              <div class="row-actions">
+                <div class="kebab-menu" data-kebab>
+                  <button
+                    type="button"
+                    class="kebab-menu__trigger"
+                    aria-haspopup="menu"
+                    aria-expanded="false"
+                    aria-label="Más acciones"
+                    data-kebab-trigger
+                  >
+                    <span aria-hidden="true">⋮</span>
+                  </button>
+                  <div class="kebab-menu__panel" role="menu" data-kebab-panel hidden>
+                    {% if can_manage_farms %}
+                      <a class="kebab-menu__item" role="menuitem" href="{% url 'crop_record_edit' record.id %}?next={{ request.get_full_path|urlencode }}">Editar</a>
+                      <form method="post" action="{% url 'crop_record_delete' record.id %}" data-confirm="Eliminar planta?" class="kebab-menu__form">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                        <button class="kebab-menu__item kebab-menu__item--danger" type="submit" role="menuitem">
+                          Eliminar
+                        </button>
+                      </form>
+                    {% endif %}
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="crop-meta">
+              <span>Finca: {{ record.farm.name }}</span>
+              <span>Cultivo: {{ record.crop_name|default:"-" }}</span>
+              <span>Especie: {{ record.species_name|default:"-" }}</span>
+              <span>Variedad: {{ record.variety_name|default:"-" }}</span>
+              <span>Fecha: {{ record.planting_date|date:"d/m/Y" }}</span>
+              <span>Etapa: {{ record.get_phenological_stage_display|default:"-" }}</span>
+              <span>Sanidad: {{ record.get_health_status_display|default:"-" }}</span>
+              <span>Cantidad: {{ record.quantity }}</span>
+              <span>Altura: {{ record.height_display }}</span>
+              <span>Ubicación: {{ record.location_detail|default:"-" }}</span>
+            </div>
+            {% if record.images.all %}
+              {% with record.images.all|length as image_count %}
+                <div class="crop-images">
+                  {% for image in record.images.all|slice:":3" %}
+                    <img src="{{ image.image.url }}" alt="Planta {{ record.id }}">
+                  {% endfor %}
+                  {% if image_count > 3 %}
+                    <span class="pill">+{{ image_count|add:"-3" }}</span>
+                  {% endif %}
+                </div>
+              {% endwith %}
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty">
+        <h3>No hay plantas registradas</h3>
+        <p>Crea el primer registro desde el botón "Registrar planta".</p>
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}
+
+{% block extra_js %}{% endblock %}

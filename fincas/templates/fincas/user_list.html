@@ -1,4 +1,5 @@
 {% extends 'fincas/base.html' %}
+{% load fincas_user %}
 
 {% block content %}
   <section class="page-head">
@@ -22,9 +23,9 @@
       <tbody>
         {% for user_item in users %}
           <tr>
-            <td>{{ user_item.username }}</td>
-            <td>{{ user_item.profile.role|default:"-" }}</td>
-            <td>
+            <td data-label="Usuario">{{ user_item|user_display_name }}</td>
+            <td data-label="Rol">{{ user_item.profile.role|default:"-" }}</td>
+            <td data-label="Organizaciones">
               {% for org in user_item.profile.organizations.all %}
                 <span class="tag-chip">{{ org.name }}</span>
               {% empty %}
@@ -35,11 +36,9 @@
               <div class="row-actions">
                 <a class="link" href="{% url 'user_edit' user_item.id %}">Editar</a>
                 {% if user_item.id != request.user.id %}
-                  <form method="post" action="{% url 'user_delete' user_item.id %}">
+                  <form method="post" action="{% url 'user_delete' user_item.id %}" data-confirm="Eliminar usuario?">
                     {% csrf_token %}
-                    <button class="btn small danger" type="submit" onclick="return confirm('Eliminar usuario?');">
-                      Eliminar
-                    </button>
+                    <button class="btn small danger" type="submit">Eliminar</button>
                   </form>
                 {% endif %}
               </div>

@@ -1,0 +1,63 @@
+{% load static %}
+{% for record in records %}
+  <div class="plant-list__item">
+    <div class="plant-list__main">
+      {% with scan=record.scans.first img=record.images.first %}
+        {% if scan or img %}
+          <button type="button"
+                  class="plant-list__avatar plant-list__avatar--health-{{ record.health_status|default:'sin_registro' }}"
+                  data-plant-lightbox
+                  data-plant-title="{{ record.get_category_display }} {{ record.display_name }}"
+                  data-health-label="{{ record.get_health_status_display|default:'Sin registro' }}"
+                  data-marker-icon="{{ record.marker_icon }}"
+                  style="background-image:url('{% if scan %}{{ scan.image.url }}{% else %}{{ img.image.url }}{% endif %}')"
+                  aria-label="Ver fotos de {{ record.display_name }}">
+            <span class="plant-list__gallery" data-lb-gallery hidden>
+              {% for s in record.scans.all %}<i data-img="{{ s.image.url }}" data-date="{{ s.created_at|date:'d M Y · H:i' }}"></i>{% endfor %}
+              {% for i in record.images.all %}<i data-img="{{ i.image.url }}" data-date="{{ i.uploaded_at|date:'d M Y · H:i' }}"></i>{% endfor %}
+            </span>
+          </button>
+        {% else %}
+          <span class="plant-list__avatar plant-list__avatar--icon plant-list__avatar--health-{{ record.health_status|default:'sin_registro' }}"
+                data-marker-icon="{{ record.marker_icon }}"
+                aria-hidden="true">🌱</span>
+        {% endif %}
+      {% endwith %}
+      <a class="plant-list__name" data-plant-modal data-plant-url="{% url 'plant_detail' record.id %}?modal=1" href="{% url 'plant_detail' record.id %}">
+        {{ record.get_category_display }} {{ record.display_name }}
+      </a>
+    </div>
+    {% if can_manage_farms %}
+      <div class="plant-list__actions">
+        <div class="kebab-menu" data-kebab>
+          <button
+            type="button"
+            class="kebab-menu__trigger"
+            aria-haspopup="menu"
+            aria-expanded="false"
+            aria-label="Más acciones"
+            data-kebab-trigger
+          >
+            <span aria-hidden="true">⋮</span>
+          </button>
+          <div class="kebab-menu__panel" role="menu" data-kebab-panel hidden>
+            <button
+              type="button"
+              class="kebab-menu__item botscora-trigger"
+              role="menuitem"
+              data-record-id="{{ record.id }}"
+              data-record-label="{{ record.get_category_display }} {{ record.crop_name|default:'' }}"
+              data-scan-url="{% url 'plant_scan_create' record.id %}"
+            >IA</button>
+            <a class="kebab-menu__item" role="menuitem" href="{% url 'crop_record_edit' record.id %}?next={{ next_url|default:request.get_full_path|urlencode }}">Editar</a>
+            <form method="post" action="{% url 'crop_record_delete' record.id %}" data-confirm="Eliminar planta?" data-async data-async-remove=".plant-list__item" data-async-label="Eliminando…" data-async-done="Planta eliminada" class="kebab-menu__form">
+              {% csrf_token %}
+              <input type="hidden" name="next" value="{{ next_url|default:request.get_full_path }}">
+              <button class="kebab-menu__item kebab-menu__item--danger" type="submit" role="menuitem">Eliminar</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+{% endfor %}

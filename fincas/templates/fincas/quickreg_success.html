@@ -1,0 +1,77 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>¡Registro exitoso! · MiFinca</title>
+  <link rel="icon" type="image/png" href="{% static 'fincas/images/favicon.png' %}">
+  <link rel="stylesheet" href="{% static 'fincas/styles.css' %}">
+  <style>
+    .qr-success-wrap {
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+      background: var(--bg, #f4f6f4);
+    }
+    .qr-success-card {
+      background: var(--surface, #fff);
+      border-radius: var(--radius, 10px);
+      box-shadow: 0 4px 24px rgba(0,0,0,.1);
+      padding: 2.5rem 2rem;
+      width: 100%;
+      max-width: 380px;
+      text-align: center;
+    }
+    .qr-check {
+      font-size: 3.5rem;
+      line-height: 1;
+      margin-bottom: .75rem;
+      color: var(--leaf);
+    }
+    .qr-success-title { font-size: 1.5rem; font-weight: 700; margin: 0 0 .5rem; }
+    .qr-success-sub { color: var(--muted, #888); font-size: .95rem; margin: 0 0 1.5rem; }
+    .qr-success-farm {
+      display: inline-block;
+      background: color-mix(in srgb, var(--leaf) 12%, transparent);
+      color: var(--leaf);
+      font-weight: 600;
+      border-radius: 999px;
+      padding: .35rem 1rem;
+      font-size: .95rem;
+    }
+    .qr-footer { text-align: center; font-size: .72rem; color: var(--muted, #aaa); margin-top: 2rem; }
+  </style>
+</head>
+<body data-theme="claro">
+  <script>
+    (function () {
+      var THEMES = ["claro", "oscuro", "noche", "carbon", "cafe"];
+      var stored = null;
+      try { stored = window.localStorage.getItem("mifinca-theme"); } catch (e) {}
+      if (THEMES.indexOf(stored) >= 0) {
+        document.body.dataset.theme = stored;
+        document.documentElement.dataset.theme = stored;
+      }
+    })();
+  </script>
+  <div class="qr-success-wrap">
+    <div class="qr-success-card">
+      <div class="qr-check">✓</div>
+      <h1 class="qr-success-title">¡Bienvenido!</h1>
+      {% if farm.organization %}
+        <p class="qr-success-sub">Ahora eres parte de</p>
+        <span class="qr-success-farm">{{ farm.organization.name }}</span>
+        <p class="qr-success-sub" style="margin-top:.75rem;font-size:.85rem;">Finca: {{ farm.name }}</p>
+      {% else %}
+        <p class="qr-success-sub">Te has registrado exitosamente en</p>
+        <span class="qr-success-farm">{{ farm.name }}</span>
+      {% endif %}
+      <p class="qr-footer" style="margin-top:2rem;">MiFinca · Sistema de gestión agrícola</p>
+    </div>
+  </div>
+</body>
+</html>

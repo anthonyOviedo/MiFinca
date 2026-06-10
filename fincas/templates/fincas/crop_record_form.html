@@ -1,67 +1,369 @@
 {% extends 'fincas/base.html' %}
+{% load static %}
+
+{% block extra_head %}
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  >
+{% endblock %}
 
 {% block content %}
   <section class="page-head">
     <div>
       <h1>{{ title }}</h1>
-      <p>Registra informacion del cultivo.</p>
+      <p>Registra cultivos, arboles y plantas dentro de la finca.</p>
     </div>
-    <a class="btn ghost" href="{% url 'farm_list' %}">Volver</a>
   </section>
 
-  <form method="post" class="form-card" enctype="multipart/form-data">
+  <form method="post" class="form-card" enctype="multipart/form-data" data-submit-loading="Guardando planta..."{% if modal_mode %} action="?modal=1"{% endif %}>
     {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next_url }}">
+    {% if modal_mode %}<input type="hidden" name="modal" value="1">{% endif %}
+    <input type="hidden" name="camera_image_data" id="crop-camera-image-data">
+    <input type="hidden" name="camera_image_name" id="crop-camera-image-name">
+    <input type="hidden" name="camera_image_type" id="crop-camera-image-type">
     {{ form.non_field_errors }}
-    <div class="form-grid">
-      <div class="field">
-        {{ form.planting_date.label_tag }}
-        {{ form.planting_date }}
-        {{ form.planting_date.errors }}
-      </div>
-      <div class="field">
-        {{ form.farm.label_tag }}
-        {{ form.farm }}
-        {{ form.farm.errors }}
-      </div>
+    <div class="crop-record-shell">
       <div class="field field--full">
-        {{ form.location_detail.label_tag }}
-        {{ form.location_detail }}
-        {{ form.location_detail.errors }}
-      </div>
-      <div class="field">
-        {{ form.size.label_tag }}
-        {{ form.size }}
-        {{ form.size.errors }}
-      </div>
-      <div class="field">
-        {{ form.quantity.label_tag }}
-        {{ form.quantity }}
-        {{ form.quantity.errors }}
-      </div>
-      <div class="field field--full">
-        {{ form.images.label_tag }}
-        {{ form.images }}
-        {{ form.images.errors }}
-        <div class="field-help">Puedes subir varias imagenes.</div>
-      </div>
-    </div>
-    {% if record and record.images.all %}
-      <div class="field-images">
-        <span class="meta-label">Imagenes actuales</span>
-        <div class="crop-images">
-          {% for image in record.images.all %}
-            <img src="{{ image.image.url }}" alt="Cultivo {{ record.id }}">
-          {% endfor %}
+        <span id="crop-record-mode-label" class="meta-label">{{ form.record_mode.label }}</span>
+        <div class="crop-record-mode" role="radiogroup" aria-labelledby="crop-record-mode-label">
+          <label class="crop-record-mode-card" for="id_record_mode_0">
+            <input
+              id="id_record_mode_0"
+              type="radio"
+              name="{{ form.record_mode.html_name }}"
+              value="camara"
+              {% if record_mode_value == "camara" %}checked{% endif %}
+            >
+            <span class="crop-record-mode-card__body">
+              <span class="crop-record-mode-card__icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="28" height="28">
+                  <path d="M3 8a2 2 0 0 1 2-2h2l1.4-1.8A1 1 0 0 1 11.2 4h1.6a1 1 0 0 1 .8.4L15 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8Z"/>
+                  <circle cx="12" cy="12.5" r="3.2"/>
+                </svg>
+              </span>
+              <span class="crop-record-mode-card__text">
+                <span class="crop-record-mode-card__title">Cámara</span>
+                <span class="crop-record-mode-card__copy">
+                  Toma una foto y la IA completa especie, variedad y estado por ti.
+                </span>
+              </span>
+            </span>
+          </label>
+          <label class="crop-record-mode-card" for="id_record_mode_1">
+            <input
+              id="id_record_mode_1"
+              type="radio"
+              name="{{ form.record_mode.html_name }}"
+              value="planta_unica"
+              {% if record_mode_value == "planta_unica" %}checked{% endif %}
+            >
+            <span class="crop-record-mode-card__body">
+              <span class="crop-record-mode-card__icon">
+                <img src="{% static 'fincas/images/plant.png' %}" alt="">
+              </span>
+              <span class="crop-record-mode-card__text">
+                <span class="crop-record-mode-card__title">Planta unica</span>
+                <span class="crop-record-mode-card__copy">
+                  Registra una planta con punto exacto y seguimiento individual.
+                </span>
+              </span>
+            </span>
+          </label>
+          <label class="crop-record-mode-card" for="id_record_mode_2">
+            <input
+              id="id_record_mode_2"
+              type="radio"
+              name="{{ form.record_mode.html_name }}"
+              value="plantacion"
+              {% if record_mode_value == "plantacion" %}checked{% endif %}
+            >
+            <span class="crop-record-mode-card__body">
+              <span class="crop-record-mode-card__icon">
+                <img src="{% static 'fincas/images/crop.png' %}" alt="">
+              </span>
+              <span class="crop-record-mode-card__text">
+                <span class="crop-record-mode-card__title">Plantacion</span>
+                <span class="crop-record-mode-card__copy">
+                  Registra una siembra o cultivo completo dentro de una misma area.
+                </span>
+              </span>
+            </span>
+          </label>
+          <label class="crop-record-mode-card" for="id_record_mode_3">
+            <input
+              id="id_record_mode_3"
+              type="radio"
+              name="{{ form.record_mode.html_name }}"
+              value="arbol_individual"
+              {% if record_mode_value == "arbol_individual" %}checked{% endif %}
+            >
+            <span class="crop-record-mode-card__body">
+              <span class="crop-record-mode-card__icon">
+                <img src="{% static 'fincas/images/tree.png' %}" alt="">
+              </span>
+              <span class="crop-record-mode-card__text">
+                <span class="crop-record-mode-card__title">Arbol individual</span>
+                <span class="crop-record-mode-card__copy">
+                  Registra un solo arbol con su punto exacto dentro de la finca.
+                </span>
+              </span>
+            </span>
+          </label>
+        </div>
+        {{ form.record_mode.errors }}
+        <div class="field-help">
+          Primero elegimos el tipo y la ubicacion. Despues aparece el resto del formulario.
         </div>
       </div>
-    {% endif %}
-    <div class="form-actions">
-      <button class="btn primary" type="submit">Guardar cultivo</button>
-      {% if record %}
-        <a class="btn ghost" href="{% url 'farm_detail' record.farm_id %}">Cancelar</a>
-      {% else %}
-        <a class="btn ghost" href="{% url 'farm_list' %}">Cancelar</a>
-      {% endif %}
+
+      <div
+        id="crop-camera-stepper"
+        class="crop-stepper crop-stepper--rtl"
+        aria-label="Pasos de registro con camara"
+        hidden
+      >
+        <button type="button" class="crop-stepper__dot" data-camera-step-target="photo" aria-label="Foto"></button>
+        <button type="button" class="crop-stepper__dot" data-camera-step-target="location" aria-label="Ubicacion"></button>
+        <button type="button" class="crop-stepper__dot" data-camera-step-target="details" aria-label="Detalles"></button>
+      </div>
+
+      <div id="crop-camera-nav" class="crop-camera-nav" hidden>
+        <button type="button" class="btn ghost" data-camera-nav="prev" hidden>← Atrás</button>
+        <button type="button" class="btn primary" data-camera-nav="next">Adelante →</button>
+      </div>
+
+      <section
+        id="crop-camera-intake"
+        class="crop-camera-intake"
+        data-camera-intake
+        data-identify-url="{% url 'crop_identify_api' %}"
+        hidden
+      >
+        <input type="file" accept="image/*" capture="environment" hidden data-camera-input>
+        <input type="file" accept="image/*" hidden data-camera-upload-input>
+        <div class="crop-camera-preview" data-camera-preview hidden>
+          <img alt="Foto de la planta" data-camera-preview-img>
+        </div>
+        <div class="crop-camera-result" data-camera-result hidden></div>
+        <div class="field-help crop-camera-status" data-camera-status hidden></div>
+        <div class="crop-camera-intake__actions">
+          <button type="button" class="btn ghost" data-camera-analyze hidden>Reintentar IA</button>
+        </div>
+      </section>
+
+      <section id="crop-record-intake" class="crop-record-intake" {% if not record_mode_value %}hidden{% endif %}>
+        <div class="crop-record-intake__head" data-camera-hide>
+          <h2>Primero, donde esta?</h2>
+          <p>Con la ubicacion podemos sugerir la finca, el mapa y varios datos sin pedir todo de una vez.</p>
+        </div>
+        <div class="form-grid">
+          <div class="field" data-camera-hide>
+            {{ form.farm.label_tag }}
+            {{ form.farm }}
+            {{ form.farm.errors }}
+            <div class="field-help">Puedes elegir la finca manualmente o usar tu ubicacion actual para sugerir la mas cercana.</div>
+          </div>
+          <div class="field" data-camera-hide>
+            <label for="crop-use-current-location">Ubicacion rapida</label>
+            <button id="crop-use-current-location" class="btn ghost" type="button">Usar mi ubicacion actual</button>
+            <div id="crop-record-intake-status" class="field-help">
+              Si prefieres, selecciona la finca manualmente y marca el punto luego en el mapa.
+            </div>
+          </div>
+          <div class="field field--full" data-camera-hide>
+            {{ form.location_detail }}
+            <label id="crop-location-label" for="crop-location-select">Ubicacion dentro de finca</label>
+            <select id="crop-location-select"></select>
+            <input
+              id="crop-location-custom"
+              type="text"
+              placeholder="Escribe la ubicacion exacta"
+              hidden
+            >
+            {{ form.location_detail.errors }}
+            <div id="crop-location-help" class="field-help">
+              Selecciona o escribe la ubicacion dentro de la finca.
+            </div>
+          </div>
+          <div class="field field--full">
+            {{ form.latitude }}
+            {{ form.longitude }}
+            {{ form.points_json }}
+            {{ form.area_color }}
+            <div id="crop-area-color-row" class="crop-area-color-row" data-camera-hide hidden>
+              <label for="crop-area-color">Color del área</label>
+              <input type="color" id="crop-area-color" value="#4caf50">
+              <span class="field-help">Se usa para el subcuadro del cultivo en el mapa general.</span>
+            </div>
+            <div id="crop-detect-aerial-row" class="crop-detect" data-camera-hide hidden>
+              <button type="button" class="btn small primary" id="crop-detect-aerial">
+                Identificar matas (aéreo)
+              </button>
+              <span class="muted crop-detect__state" id="crop-detect-aerial-state"></span>
+            </div>
+            <label for="crop-record-map" data-camera-hide>Ubicacion en mapa</label>
+            <div id="crop-record-map-wrap" class="map-box-wrap" data-size="default">
+              <div id="crop-record-map" class="map-box"></div>
+              <div class="map-box-actions" data-camera-hide>
+                <button
+                  type="button"
+                  id="crop-record-map-expand"
+                  class="map-box-action"
+                  data-action="expand"
+                  aria-pressed="false"
+                  title="Cambiar altura del mapa"
+                >Expandir</button>
+                <button
+                  type="button"
+                  id="crop-record-map-fullscreen"
+                  class="map-box-action"
+                  data-action="fullscreen"
+                  aria-pressed="false"
+                  title="Pantalla completa"
+                >Pantalla completa</button>
+              </div>
+            </div>
+            <div id="crop-record-map-empty" class="field-help" hidden>
+              Esta finca no tiene coordenadas para mostrar referencia.
+            </div>
+            <div id="crop-record-point" class="field-help" data-camera-hide>Punto seleccionado: -</div>
+            <div class="field-help" data-camera-hide>Planta única/árbol: marca el punto exacto. Plantación: haz click para agregar cada mata; click sobre una mata para borrarla. El área se ajusta sola.</div>
+          </div>
+        </div>
+        <div class="form-actions" data-camera-hide>
+          <button id="crop-record-start" class="btn primary" type="button">Continuar con detalles</button>
+        </div>
+      </section>
+
+      <div id="crop-record-body" class="crop-record-form__body" {% if not show_crop_form_details %}hidden{% endif %}>
+        <div id="crop-record-summary" class="crop-record-summary" hidden></div>
+        <div class="form-grid">
+          <div class="field">
+            {{ form.planting_date.label_tag }}
+            {{ form.planting_date }}
+            {{ form.planting_date.errors }}
+            <div class="field-help">Se muestra con la fecha actual al abrir el registro.</div>
+          </div>
+          <div class="field">
+            <label id="crop-name-label" for="{{ form.crop_name.id_for_label }}">{{ form.crop_name.label }}:</label>
+            {{ form.crop_name }}
+            {{ form.crop_name.errors }}
+            <div id="crop-name-help" class="field-help">Por defecto usamos Cafe, pero puedes ajustarlo cuando se abran otros cultivos.</div>
+          </div>
+          <div class="field crop-category-field" hidden>
+            {{ form.category.label_tag }}
+            {{ form.category }}
+            {{ form.category.errors }}
+            <div id="crop-category-help" class="field-help" hidden>
+              El tipo se define con la seleccion inicial.
+            </div>
+          </div>
+          <div id="crop-quantity-field" class="field">
+            {{ form.quantity.label_tag }}
+            {{ form.quantity }}
+            {{ form.quantity.errors }}
+            <div id="crop-quantity-help" class="field-help" hidden>
+              Para registros individuales la cantidad se fija en 1.
+            </div>
+          </div>
+          <div id="crop-size-field" class="field">
+            {{ form.size.label_tag }}
+            {{ form.size }}
+            {{ form.size.errors }}
+          </div>
+          <div class="field field--full">
+            {{ form.images.label_tag }}
+            {{ form.images }}
+            {{ form.images.errors }}
+            <div class="field-help">Puedes subir varias imagenes desde tu dispositivo.</div>
+          </div>
+        </div>
+
+        <details class="crop-record-advanced">
+          <summary id="crop-advanced-summary">Mas detalles agronomicos</summary>
+          <div class="form-grid">
+            <div class="field">
+              {{ form.species_name.label_tag }}
+              {{ form.species_name }}
+              {{ form.species_name.errors }}
+            </div>
+            <div class="field">
+              {{ form.variety_name.label_tag }}
+              {{ form.variety_name }}
+              {{ form.variety_name.errors }}
+            </div>
+            <div class="field">
+              {{ form.phenological_stage.label_tag }}
+              {{ form.phenological_stage }}
+              {{ form.phenological_stage.errors }}
+            </div>
+            <div class="field">
+              {{ form.shade_level.label_tag }}
+              {{ form.shade_level }}
+              {{ form.shade_level.errors }}
+            </div>
+            <div class="field">
+              {{ form.health_status.label_tag }}
+              {{ form.health_status }}
+              {{ form.health_status.errors }}
+            </div>
+            <div class="field">
+              {{ form.last_pruning_date.label_tag }}
+              {{ form.last_pruning_date }}
+              {{ form.last_pruning_date.errors }}
+            </div>
+            <div class="field">
+              {{ form.last_fertilization_date.label_tag }}
+              {{ form.last_fertilization_date }}
+              {{ form.last_fertilization_date.errors }}
+            </div>
+            <div class="field field--full">
+              {{ form.soil_notes.label_tag }}
+              {{ form.soil_notes }}
+              {{ form.soil_notes.errors }}
+              <div class="field-help">Anota textura, drenaje, analisis o cualquier observacion util para el agente.</div>
+            </div>
+          </div>
+        </details>
+
+        {% if record and record.images.all %}
+          <div class="field-images">
+            <span class="meta-label">Imagenes actuales</span>
+            <div class="crop-images">
+              {% for image in record.images.all %}
+                <img src="{{ image.image.url }}" alt="Planta {{ record.id }}">
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
+
+        <div class="form-actions">
+          <button class="btn primary" type="submit">Guardar planta</button>
+          <a class="btn ghost" href="{{ cancel_url }}">Cancelar</a>
+        </div>
+      </div>
     </div>
   </form>
+  {{ farms_geo|json_script:"crop-farms-geo-data" }}
+  <div
+    id="crop-record-form-state"
+    data-keep-selection="{% if keep_farm_selection %}1{% else %}0{% endif %}"
+    data-auto-date-on-reveal="{% if auto_today_on_reveal %}1{% else %}0{% endif %}"
+    data-force-expanded="{% if show_crop_form_details %}1{% else %}0{% endif %}"
+  ></div>
+{% endblock %}
+
+{% block extra_js %}
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+    defer
+  ></script>
+  <script src="{% static 'fincas/crop_record_map.js' %}" defer></script>
+  <script src="{% static 'fincas/crop_camera.js' %}" defer></script>
 {% endblock %}

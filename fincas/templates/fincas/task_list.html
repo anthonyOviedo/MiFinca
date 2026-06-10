@@ -9,23 +9,35 @@
     </div>
   </section>
 
-  <nav class="tab-bar">
-    <a class="tab-link {% if active_tab == 'week' %}is-active{% endif %}" href="{% url 'task_week' %}">Semanal</a>
-    <a class="tab-link {% if active_tab == 'month' %}is-active{% endif %}" href="{% url 'task_month' %}">Mensual</a>
-    <a class="tab-link {% if active_tab == 'list' %}is-active{% endif %}" href="{% url 'task_list' %}">Lista</a>
-  </nav>
+  <section class="task-month-shell">
+    <nav class="calendar-mode-bar" aria-label="Vistas de pendientes">
+      <a class="calendar-mode-link" href="{% url 'task_month' %}">Mensual</a>
+      <a class="calendar-mode-link" href="{% url 'task_week' %}">Semanal</a>
+      <a class="calendar-mode-link is-active" href="{% url 'task_list' %}">Lista</a>
+    </nav>
+  </section>
 
   <section class="panel">
     {% if tasks %}
       <table class="data-table task-table">
+        <colgroup>
+          <col class="task-table__task">
+          <col class="task-table__status">
+          <col class="task-table__farm">
+          <col class="task-table__assigned">
+          <col class="task-table__date">
+          <col class="task-table__scheduled">
+          <col class="task-table__created">
+          <col class="task-table__actions-col">
+        </colgroup>
         <thead>
           <tr>
             <th>Tarea</th>
             <th>Estado</th>
             <th>Finca</th>
             <th>Asignado</th>
-            <th>Limite</th>
-            <th>Realizacion</th>
+            <th>Límite</th>
+            <th>Realización</th>
             <th>Creada</th>
             <th></th>
           </tr>
@@ -44,23 +56,37 @@
               data-task-due="{{ task.due_date|date:'d/m/Y'|default:'-' }}"
               data-task-scheduled="{{ task.scheduled_date|date:'d/m/Y'|default:'-' }}"
             >
-              <td>{{ task.title }}</td>
-              <td>{{ task.status|default:"-" }}</td>
-              <td>{{ task.farm|default:"-" }}</td>
-              <td>{{ task.assigned_to|default:"-" }}</td>
-              <td>{{ task.due_date|date:"d/m/Y"|default:"-" }}</td>
-              <td>{{ task.scheduled_date|date:"d/m/Y"|default:"-" }}</td>
-              <td>{{ task.created_at|date:"d/m/Y" }}</td>
-              <td class="row-actions">
+              <td data-label="Tarea" title="{{ task.title }}">{{ task.title }}</td>
+              <td data-label="Estado" title="{{ task.status|default:'-' }}">{{ task.status|default:"-" }}</td>
+              <td data-label="Finca" title="{{ task.farm|default:'-' }}">{{ task.farm|default:"-" }}</td>
+              <td data-label="Asignado" title="{{ task.assigned_to|default:'-' }}">{{ task.assigned_to|default:"-" }}</td>
+              <td data-label="Límite">{{ task.due_date|date:"d/m/Y"|default:"-" }}</td>
+              <td data-label="Realización">{{ task.scheduled_date|date:"d/m/Y"|default:"-" }}</td>
+              <td data-label="Creada">{{ task.created_at|date:"d/m/Y" }}</td>
+              <td class="row-actions-cell">
                 {% if can_manage_tasks %}
-                  <a class="link" href="{% url 'task_edit' task.id %}">Editar</a>
-                  <form method="post" action="{% url 'task_delete' task.id %}">
-                    {% csrf_token %}
-                    <input type="hidden" name="next" value="{% url 'task_list' %}">
-                    <button class="btn small danger" type="submit" onclick="return confirm('Eliminar tarea?');">
-                      Eliminar
-                    </button>
-                  </form>
+                  <div class="row-actions task-table__actions">
+                    <div class="kebab-menu" data-kebab>
+                      <button
+                        type="button"
+                        class="kebab-menu__trigger"
+                        aria-haspopup="menu"
+                        aria-expanded="false"
+                        aria-label="Más acciones para {{ task.title }}"
+                        data-kebab-trigger
+                      >
+                        <span aria-hidden="true">⋮</span>
+                      </button>
+                      <div class="kebab-menu__panel" role="menu" data-kebab-panel hidden>
+                        <a class="kebab-menu__item" role="menuitem" href="{% url 'task_edit' task.id %}">Editar</a>
+                        <form method="post" action="{% url 'task_delete' task.id %}" data-confirm="Eliminar tarea?" data-async data-async-remove="[data-task-id='{{ task.id }}']" data-async-label="Eliminando tarea..." data-async-done="Tarea eliminada." class="kebab-menu__form">
+                          {% csrf_token %}
+                          <input type="hidden" name="next" value="{% url 'task_list' %}">
+                          <button class="kebab-menu__item kebab-menu__item--danger" type="submit" role="menuitem">Eliminar</button>
+                        </form>
+                      </div>
+                    </div>
+                  </div>
                 {% endif %}
               </td>
             </tr>

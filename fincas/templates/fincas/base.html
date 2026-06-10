@@ -1,78 +1,214 @@
-{% load static %}
+{% load static fincas_user %}
 <!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% if title %}{{ title }} · MiFinca{% else %}MiFinca{% endif %}</title>
-  <link rel="stylesheet" href="{% static 'fincas/styles.css' %}">
+  <link rel="icon" type="image/png" href="{% static 'fincas/images/favicon.png' %}">
+  <link rel="apple-touch-icon" href="{% static 'fincas/images/favicon.png' %}">
+  <link rel="stylesheet" href="{% static 'fincas/styles.css' %}?v=care-card-close-20260605">
+  <script src="{% static 'fincas/leaflet_control_clearance.js' %}" defer></script>
   {% block extra_head %}{% endblock %}
 </head>
-<body class="{% if user.is_authenticated %}app{% else %}auth{% endif %}">
+<body class="{% if user.is_authenticated %}app{% else %}auth{% endif %}{% block body_class %}{% endblock %}">
+  <script>
+    (function () {
+      var THEMES = ["claro", "oscuro", "noche", "carbon", "cafe"];
+      var stored = null;
+      try { stored = window.localStorage.getItem("mifinca-theme"); } catch (e) {}
+      var theme = THEMES.indexOf(stored) >= 0 ? stored : null;
+      if (!theme) {
+        var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        theme = prefersDark ? "oscuro" : "claro";
+      }
+      document.body.dataset.theme = theme;
+      document.documentElement.dataset.theme = theme;
+    })();
+  </script>
   <div class="background-wash" aria-hidden="true"></div>
-  {% if user.is_authenticated %}
+  {% if user.is_authenticated and not hide_chrome %}
+    {% url 'farm_list' as farm_list_url %}
+    {% url 'plant_list' as plant_list_url %}
+    {% url 'task_week' as task_week_url %}
+    {% url 'my_week' as my_week_url %}
+    {% url 'agronomy_chat' as agronomy_chat_url %}
+    {% url 'user_list' as user_list_url %}
+    {% url 'organization_list' as organization_list_url %}
     <header class="topbar">
-      <div class="brand">
-        <a class="brand-mark" href="{% url 'farm_list' %}">MiFinca</a>
-        <div class="brand-tag">Administracion de fincas y cosecha</div>
-      </div>
-      {% url 'farm_list' as farm_list_url %}
-      {% url 'task_week' as task_week_url %}
-      {% url 'my_week' as my_week_url %}
-      {% url 'user_list' as user_list_url %}
-      {% url 'organization_list' as organization_list_url %}
-      {% with request.resolver_match.url_name as current_view %}
-        <nav class="main-nav">
-          <a
-            class="nav-link {% if current_view == 'farm_list' or current_view == 'farm_create' or current_view == 'farm_detail' or current_view == 'farm_edit' %}is-active{% endif %}"
-            href="{{ farm_list_url }}"
-          >Fincas</a>
-          <a
-            class="nav-link {% if current_view == 'task_week' or current_view == 'task_month' or current_view == 'task_list' or current_view == 'task_edit' or current_view == 'task_create' or current_view == 'status_manage' %}is-active{% endif %}"
-            href="{{ task_week_url }}"
-          >Pendientes</a>
-          <a
-            class="nav-link {% if current_view == 'my_week' %}is-active{% endif %}"
-            href="{{ my_week_url }}"
-          >Cosecha</a>
-          {% if is_admin %}
-            <a
-              class="nav-link {% if current_view == 'user_list' or current_view == 'user_create' or current_view == 'user_edit' %}is-active{% endif %}"
-              href="{{ user_list_url }}"
-            >Usuarios</a>
-            <a
-              class="nav-link {% if current_view == 'organization_list' or current_view == 'organization_farms' %}is-active{% endif %}"
-              href="{{ organization_list_url }}"
-            >Organizaciones</a>
-          {% endif %}
-        </nav>
-      {% endwith %}
-      <div class="theme-switch">
-        <label class="meta-label" for="theme-select">Tema</label>
-        <select id="theme-select" class="theme-select" aria-label="Tema">
-          <option value="claro">Claro</option>
-          <option value="oscuro">Oscuro</option>
-          <option value="caliente">Caliente</option>
-          <option value="oliva">Oliva</option>
-          <option value="brisa">Brisa</option>
-        </select>
-      </div>
-      <div class="user-panel" data-user-menu>
-        <button class="user-menu-toggle" type="button" data-toggle aria-haspopup="true" aria-expanded="false">
-          <span class="user-info">
-            <span class="user-name">{{ request.user.username }}</span>
-            <span class="user-role">{{ user_role|default:"sin rol" }}</span>
+      <a class="topbar-brand" href="{{ farm_list_url }}">
+        <img src="{% static 'fincas/images/logo.jpeg' %}" alt="MiFinca" class="topbar-logo">
+      </a>
+      <nav class="main-nav" aria-label="Navegacion principal">
+        <a class="nav-link {% nav_active 'farm_list' 'farm_create' 'farm_detail' 'farm_edit' %}" href="{{ farm_list_url }}">Fincas</a>
+        <a class="nav-link {% nav_active 'task_week' 'task_month' 'task_list' 'task_edit' 'task_create' 'status_manage' %}" href="{{ task_week_url }}">Tareas</a>
+        <a class="nav-link {% nav_active 'agronomy_chat' %}" href="{{ agronomy_chat_url }}">Agronomo</a>
+        <a class="nav-link {% nav_active 'my_week' %}" href="{{ my_week_url }}">Cosechas</a>
+        {% if is_admin %}
+          <div class="nav-group" data-user-menu>
+            <button
+              class="nav-link nav-link--button {% nav_active 'user_list' 'user_create' 'user_edit' 'organization_list' 'organization_farms' %}"
+              type="button"
+              data-toggle
+              aria-haspopup="true"
+              aria-expanded="false"
+            >
+              Admin
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <div class="user-menu nav-menu" data-menu>
+              <span class="user-menu-label">Gestion</span>
+              <a class="user-menu-link {% nav_active 'user_list' 'user_create' 'user_edit' %}" href="{{ user_list_url }}">Usuarios</a>
+              <a class="user-menu-link {% nav_active 'organization_list' 'organization_farms' %}" href="{{ organization_list_url }}">Organizaciones</a>
+            </div>
+          </div>
+        {% endif %}
+      </nav>
+      <button
+        class="nav-link nav-link--button theme-cycle-btn"
+        type="button"
+        data-theme-cycle
+        title="Cambiar tema"
+        aria-label="Cambiar tema"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true" width="16" height="16">
+          <circle cx="12" cy="12" r="5" fill="currentColor"/>
+          <circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 2"/>
+        </svg>
+        <span class="theme-cycle-label" data-theme-label></span>
+      </button>
+      {% with avatar_url=request.user|user_avatar_url %}
+      <div class="user-panel user-panel--desktop" data-user-menu>
+        <button
+          class="nav-link nav-link--button {% nav_active 'user_settings' 'user_list' 'user_create' 'user_edit' 'organization_list' 'organization_farms' %}"
+          type="button"
+          data-toggle
+          aria-haspopup="true"
+          aria-expanded="false"
+        >
+          <span class="user-avatar user-avatar--nav" aria-hidden="true">
+            {% if avatar_url %}
+              <img src="{{ avatar_url }}" alt="">
+            {% else %}
+              <svg viewBox="0 0 24 24" focusable="false">
+                <path d="M12 12.25a3.75 3.75 0 1 0-3.75-3.75A3.75 3.75 0 0 0 12 12.25Zm-6.5 7a6.5 6.5 0 0 1 13 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            {% endif %}
           </span>
+          {{ request.user|user_display_name }}
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         </button>
         <div class="user-menu" data-menu>
+          <div class="user-menu-summary">
+            <span class="user-menu-summary__identity">
+              <span class="user-avatar user-avatar--summary" aria-hidden="true">
+                {% if avatar_url %}
+                  <img src="{{ avatar_url }}" alt="">
+                {% else %}
+                  <svg viewBox="0 0 24 24" focusable="false">
+                    <path d="M12 12.25a3.75 3.75 0 1 0-3.75-3.75A3.75 3.75 0 0 0 12 12.25Zm-6.5 7a6.5 6.5 0 0 1 13 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                {% endif %}
+              </span>
+              <span class="user-info">
+                <span class="user-name">{{ request.user|user_display_name }}</span>
+                <span class="user-role">{{ user_role|default:"sin rol" }}</span>
+              </span>
+            </span>
+          </div>
           <a class="user-menu-link" href="{% url 'user_settings' %}">Configuracion</a>
+          {% if is_admin %}
+            <div class="user-menu-divider"></div>
+            <span class="user-menu-label">Administracion</span>
+            <a class="user-menu-link {% nav_active 'user_list' 'user_create' 'user_edit' %}" href="{{ user_list_url }}">Usuarios</a>
+            <a class="user-menu-link {% nav_active 'organization_list' 'organization_farms' %}" href="{{ organization_list_url }}">Organizaciones</a>
+          {% endif %}
+          <div class="user-menu-divider"></div>
           <a class="user-menu-link danger" href="{% url 'logout' %}">Salir</a>
         </div>
       </div>
+      {% endwith %}
     </header>
+    <nav class="mobile-nav" aria-label="Navegacion movil">
+      <a class="mobile-nav-link {% nav_active 'farm_list' 'farm_create' 'farm_detail' 'farm_edit' %}" href="{{ farm_list_url }}">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 19.25h16M6.75 19.25V10.5L12 6.75l5.25 3.75v8.75M9 19.25v-4.5h6v4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Fincas</span>
+      </a>
+      <a class="mobile-nav-link {% nav_active 'task_week' 'task_month' 'task_list' 'task_edit' 'task_create' 'status_manage' %}" href="{{ task_week_url }}">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M8 7.25h12M8 12.25h12M8 17.25h8M4.75 7.25h.5m-.5 5h.5m-.5 5h.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Tareas</span>
+      </a>
+      <a class="mobile-nav-link {% nav_active 'agronomy_chat' %}" href="{{ agronomy_chat_url }}">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7 16.25h10M7 12.25h7M7 8.25h10M5.75 4.75h12.5a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2H12l-4.75 3v-3H5.75a2 2 0 0 1-2-2v-8.5a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Agro</span>
+      </a>
+      <a class="mobile-nav-link {% nav_active 'my_week' %}" href="{{ my_week_url }}">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6.75 10.25h10.5l1.5 4.5H5.25l1.5-4.5Zm1 4.5v1.5a2 2 0 1 0 4 0v-1.5m.5 0v1.5a2 2 0 1 0 4 0v-1.5M9.25 10.25l2-3m3.5 3-2-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Cosechas</span>
+      </a>
+      <div class="user-panel user-panel--mobile" data-user-menu>
+        {% with avatar_url=request.user|user_avatar_url %}
+        <button
+          class="mobile-nav-link mobile-nav-link--button {% nav_active 'user_settings' 'user_list' 'user_create' 'user_edit' 'organization_list' 'organization_farms' %}"
+          type="button"
+          data-toggle
+          aria-haspopup="true"
+          aria-expanded="false"
+        >
+          <span class="user-avatar user-avatar--nav" aria-hidden="true">
+            {% if avatar_url %}
+              <img src="{{ avatar_url }}" alt="">
+            {% else %}
+              <svg viewBox="0 0 24 24" focusable="false">
+                <path d="M12 12.25a3.75 3.75 0 1 0-3.75-3.75A3.75 3.75 0 0 0 12 12.25Zm-6.5 7a6.5 6.5 0 0 1 13 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            {% endif %}
+          </span>
+          <span>Cuenta</span>
+        </button>
+        <div class="user-menu user-menu--mobile" data-menu>
+          <div class="user-menu-summary">
+            <span class="user-menu-summary__identity">
+              <span class="user-avatar user-avatar--summary" aria-hidden="true">
+                {% if avatar_url %}
+                  <img src="{{ avatar_url }}" alt="">
+                {% else %}
+                  <svg viewBox="0 0 24 24" focusable="false">
+                    <path d="M12 12.25a3.75 3.75 0 1 0-3.75-3.75A3.75 3.75 0 0 0 12 12.25Zm-6.5 7a6.5 6.5 0 0 1 13 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                {% endif %}
+              </span>
+              <span class="user-info">
+                <span class="user-name">{{ request.user|user_display_name }}</span>
+                <span class="user-role">{{ user_role|default:"sin rol" }}</span>
+              </span>
+            </span>
+          </div>
+          <a class="user-menu-link" href="{% url 'user_settings' %}">Configuracion</a>
+          {% if is_admin %}
+            <div class="user-menu-divider"></div>
+            <span class="user-menu-label">Administracion</span>
+            <a class="user-menu-link {% nav_active 'user_list' 'user_create' 'user_edit' %}" href="{{ user_list_url }}">Usuarios</a>
+            <a class="user-menu-link {% nav_active 'organization_list' 'organization_farms' %}" href="{{ organization_list_url }}">Organizaciones</a>
+          {% endif %}
+          <div class="user-menu-divider"></div>
+          <a class="user-menu-link danger" href="{% url 'logout' %}">Salir</a>
+        </div>
+        {% endwith %}
+      </div>
+    </nav>
   {% endif %}
   <main class="content {% if not user.is_authenticated %}content--auth{% endif %}">
     {% block content %}{% endblock %}
@@ -101,6 +237,15 @@
                 <option value="">Selecciona una finca</option>
                 {% for farm in task_farms %}
                   <option value="{{ farm.id }}">{{ farm.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="field field--full">
+              <label for="task-create-assigned">Asignado a</label>
+              <select id="task-create-assigned" name="assigned_to">
+                <option value="">Sin asignar</option>
+                {% for u in task_users %}
+                  <option value="{{ u.id }}">{{ u.get_full_name|default:u.username }}</option>
                 {% endfor %}
               </select>
             </div>
@@ -135,6 +280,7 @@
         <div>
           <span class="meta-label">Asignado</span>
           <span id="task-modal-assigned">-</span>
+          <select id="task-modal-assigned-select" class="task-modal-assign-select" hidden aria-label="Cambiar asignado"></select>
         </div>
         <div>
           <span class="meta-label">Creada</span>
@@ -180,6 +326,17 @@
       </div>
     </div>
   </div>
+  <div class="modal" id="confirm-modal" aria-hidden="true">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card confirm-modal-card" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-msg">
+      <p id="confirm-modal-msg" class="confirm-modal-msg"></p>
+      <div class="confirm-modal-actions">
+        <button class="btn primary" id="confirm-modal-ok" type="button">Continuar</button>
+        <button class="btn ghost" id="confirm-modal-cancel" type="button">Cancelar</button>
+      </div>
+    </div>
+  </div>
+  <script src="{% static 'fincas/utils.js' %}" defer></script>
   <script src="{% static 'fincas/board.js' %}" defer></script>
   <script src="{% static 'fincas/task_modal.js' %}" defer></script>
   {% if can_manage_tasks %}
@@ -189,5 +346,6 @@
     <script src="{% static 'fincas/user_menu.js' %}" defer></script>
   {% endif %}
   <script src="{% static 'fincas/theme_toggle.js' %}" defer></script>
+  {% block extra_js %}{% endblock %}
 </body>
 </html>

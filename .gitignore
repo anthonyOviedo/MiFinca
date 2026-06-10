@@ -40,3 +40,36 @@ htmlcov/
 # IDE/editor files
 .vscode/
 .idea/
+
+secrets.yml
+# --- Tooling, dev artifacts y outputs (no necesarios para correr) ---
+.claude/
+.codex
+.playwright-cli/
+/output/
+*.pid
+
+# Documentos de planificación (artefactos de desarrollo)
+/PLAN*.md
+/HANDOFF_*.md
+
+# Repro/scratch
+/repro_aerial.py
+/oom
+
+# Assets de test sueltos en la raíz (los reales viven en fincas/static/)
+/map.mp4
+/crop.png
+/crop copy.png
+/plant.png
+/plant copy.png
+/tree.png
+/tree copy.png
+/rainy.png
+/scissors.png
+/water-drop.png
+/watering-plants.png
+/fertilize.png
+/temperature.png
+/zenith.png
+/logo.jpeg

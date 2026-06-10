@@ -1,0 +1,185 @@
+{% extends 'fincas/base.html' %}
+{% load static %}
+
+{% block content %}
+  <section class="agronomy-shell">
+    <div class="agronomy-main">
+      <section class="panel agronomy-chat-panel">
+        <div class="section-head">
+          <div>
+            <h2>Consulta agronomica</h2>
+            <p class="muted">Genera borradores de tareas antes de escribirlas en el calendario.</p>
+          </div>
+        </div>
+        <form
+          id="agronomy-chat-form"
+          class="form-card agronomy-form"
+          data-recommend-url="{% url 'agronomy_recommend_api' %}"
+          data-can-apply="{% if can_apply_tasks %}1{% else %}0{% endif %}"
+        >
+          {% csrf_token %}
+          <input id="agronomy-library-slug" type="hidden" name="library" value="{{ active_library.slug }}">
+          <div class="form-grid">
+            {% if show_org_filter %}
+              <div class="field field--full">
+                <label for="agronomy-org-filter">Organizacion</label>
+                <select id="agronomy-org-filter" name="organization">
+                  <option value="">Todas las organizaciones</option>
+                  {% for organization in organization_options %}
+                    <option value="{{ organization.id }}">{{ organization.name }}</option>
+                  {% endfor %}
+                </select>
+                <div class="field-help">Filtra las fincas disponibles por organizacion.</div>
+              </div>
+            {% endif %}
+            <div class="field field--full">
+              {{ form.prompt.label_tag }}
+              <div class="agronomy-composer">
+                <div class="agronomy-suggestions" data-agronomy-suggestions>
+                  <button type="button" class="agronomy-suggestion" data-suggestion="¿Qué tareas recomiendas esta semana según el clima, altura y registros disponibles?">Tareas de la semana</button>
+                  <button type="button" class="agronomy-suggestion" data-suggestion="¿Cuándo es el mejor momento para fertilizar y con qué tipo de abono?">Fertilización</button>
+                  <button type="button" class="agronomy-suggestion" data-suggestion="¿Cómo prevenir y tratar la broca y la roya en cafetales?">Plagas y enfermedades</button>
+                  <button type="button" class="agronomy-suggestion" data-suggestion="¿Qué prácticas de poda recomiendas para esta etapa?">Poda</button>
+                  <button type="button" class="agronomy-suggestion" data-suggestion="¿Cómo mejorar el rendimiento de mi cosecha?">Rendimiento</button>
+                  <button type="button" class="agronomy-suggestion" data-suggestion="¿Qué hago si las hojas se están poniendo amarillas?">Hojas amarillas</button>
+                </div>
+                {{ form.prompt }}
+                <div class="agronomy-composer__bar">
+                  <label class="agronomy-composer__select" data-icon="🌱">
+                    <span class="agronomy-composer__select-label">Finca</span>
+                    <select id="id_farm" name="farm" required>
+                      <option value="">Elegir finca</option>
+                      {% for farm in farm_options %}
+                        <option value="{{ farm.id }}" data-org-id="{{ farm.organization_id|default:'' }}">
+                          {{ farm.name }}{% if show_org_filter and farm.organization %} · {{ farm.organization.name }}{% endif %}
+                        </option>
+                      {% endfor %}
+                    </select>
+                  </label>
+                  <label class="agronomy-composer__select" data-icon="🌿">
+                    <span class="agronomy-composer__select-label">Planta</span>
+                    <select id="id_plant" name="crop_record_id" disabled>
+                      <option value="">Toda la finca</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="form-actions agronomy-form-actions">
+            <button class="btn primary" type="submit">Consultar agronomo</button>
+            <button class="btn ghost" type="button" data-open-modal="agronomy-docs-modal">
+              Documentos <span class="pill" id="agronomy-docs-selected-count" hidden>0</span>
+            </button>
+            <button class="btn ghost" type="button" data-open-modal="agronomy-context-modal">
+              Ver contexto de finca
+            </button>
+            <button class="btn ghost" type="button" data-open-modal="agronomy-activity-modal">
+              Ver actividad reciente
+            </button>
+          </div>
+          <div id="agronomy-form-error" class="form-errors"></div>
+        </form>
+        {{ library_docs_by_slug|json_script:"agronomy-library-docs" }}
+      </section>
+    </div>
+
+  </section>
+
+  <div class="modal" id="agronomy-docs-modal" role="dialog" aria-modal="true" aria-labelledby="agronomy-docs-modal-title">
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-card agronomy-fullscreen-modal-card agronomy-doc-picker-panel">
+      <div class="section-head">
+        <div>
+          <h2 id="agronomy-docs-modal-title">Documentos de consulta</h2>
+          <p class="muted">Selecciona cuales incluir en la proxima consulta.</p>
+        </div>
+        <button class="modal-close" type="button" data-close-modal aria-label="Cerrar">&times;</button>
+      </div>
+      <div
+        id="agronomy-doc-picker"
+        class="agronomy-doc-picker"
+        data-current-user-id="{{ current_user_id|default_if_none:'' }}"
+      ></div>
+    </div>
+  </div>
+
+  <div class="modal" id="agronomy-context-modal" role="dialog" aria-modal="true" aria-labelledby="agronomy-context-modal-title">
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-card agronomy-fullscreen-modal-card">
+      <div class="section-head">
+        <div>
+          <h2 id="agronomy-context-modal-title">Contexto de finca</h2>
+          <p class="muted">Se refresca cuando eliges una finca.</p>
+        </div>
+        <button class="modal-close" type="button" data-close-modal aria-label="Cerrar">&times;</button>
+      </div>
+      <div
+        id="agronomy-context"
+        class="agronomy-context"
+        data-context-base="/api/v1/agronomo/fincas/"
+      >
+        <div class="agronomy-context-empty">Selecciona una finca para ver altura, clima y registros del cultivo.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="agronomy-activity-modal" role="dialog" aria-modal="true" aria-labelledby="agronomy-activity-modal-title">
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-card agronomy-fullscreen-modal-card">
+      <div class="section-head">
+        <div>
+          <h2 id="agronomy-activity-modal-title">Actividad reciente</h2>
+          <p class="muted">Ultimas recomendaciones generadas.</p>
+        </div>
+        <button class="modal-close" type="button" data-close-modal aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="agronomy-activity-grid">
+        {% for recommendation in recent_recommendations %}
+          <article class="mini-card">
+            <h3>{{ recommendation.farm.name }}</h3>
+            <p class="muted">{{ recommendation.created_at|date:"d/m/Y H:i" }} · {{ recommendation.get_status_display }}</p>
+            <p>{{ recommendation.answer_text|truncatewords:40 }}</p>
+          </article>
+        {% empty %}
+          <div class="empty-state">
+            <h3>Aun no hay recomendaciones</h3>
+            <p>La primera consulta que hagas quedara registrada aqui.</p>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <section class="agronomy-chat-reply panel" id="agronomy-response-panel" hidden aria-live="polite">
+    <div class="agronomy-chat-reply__head">
+      <div>
+        <h2 id="agronomy-modal-title">Respuesta del agente</h2>
+        <p class="muted">Resumen corto arriba. Tareas abajo.</p>
+      </div>
+      <button class="btn small ghost" type="button" id="agronomy-modal-close" aria-label="Cerrar respuesta">Cerrar</button>
+    </div>
+    <div id="agronomy-answer" class="agronomy-answer"></div>
+    <form
+      id="agronomy-apply-form"
+      class="agronomy-apply-form"
+      data-confirm-base="/api/v1/agronomo/recomendaciones/"
+      {% if not can_apply_tasks %}hidden{% endif %}
+    >
+      <div id="agronomy-recommendations" class="agronomy-recommendations"></div>
+      <div class="form-actions">
+        <button class="btn primary" type="submit">Crear tareas aceptadas</button>
+        <button class="btn ghost" type="button" id="agronomy-dismiss-btn" hidden>Cancelar propuesta</button>
+      </div>
+      <div id="agronomy-apply-result" class="field-help"></div>
+    </form>
+    {% if not can_apply_tasks %}
+      <p class="muted">Tu rol puede consultar, pero no confirmar tareas nuevas.</p>
+    {% endif %}
+  </section>
+
+{% endblock %}
+
+{% block extra_js %}
+  <script src="{% static 'fincas/agronomo_chat.js' %}" defer></script>
+{% endblock %}
